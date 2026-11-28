@@ -25,6 +25,7 @@ import "./studio59.css";
 import "./studio61.css";
 import "./button-motion.css";
 import "./cursor-system.css";
+import LivingCompass from "./living-compass";
 import "./interior-colors.css";
 import "./page-atmosphere.css";
 import "./typography-v73.css";
@@ -57,6 +58,7 @@ export default function Layout({
         <SiteMotion />
         <FlowMotion />
         <RouteSignature />
+        <LivingCompass />
       </body>
     </html>
   );

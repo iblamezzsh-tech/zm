@@ -229,11 +229,7 @@ main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-world
 @keyframes zm-world-portrait{0%{translate:-7px 3px;scale:1}46%{translate:2px -5px;scale:1.017}100%{translate:10px -8px;scale:1.026}}
 @keyframes zm-world-portrait-mobile{from{translate:-2px 2px;scale:1}to{translate:3px -4px;scale:1.008}}
 @media(hover:hover) and (pointer:fine){
- main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition{cursor:default}
- main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition[data-studio-focus=portrait]{cursor:default}
- main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition[data-studio-focus=paper]{cursor:url("/cursors/studio/pen.svg") 4 3,auto}
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening :is(.caption h2,.hero-note p,.caption .eyebrow){cursor:text}
- main.zm-phase0-home>.site-header :is(a[href],button:not(:disabled)){cursor:pointer!important}
  main.zm-phase0-home>.site-header .minimal-connect{position:relative;overflow:hidden;isolation:isolate;transition:color .35s,border-color .35s}
  main.zm-phase0-home>.site-header .minimal-connect::before{content:"";position:absolute;inset:0;background:#252e22;z-index:-1;transform:translateY(102%);transition:transform .42s cubic-bezier(.22,1,.36,1)}
  main.zm-phase0-home:not(.ed-dark-header)>.site-header .minimal-connect:hover{color:#ffda24;border-color:#252e22}
@@ -247,7 +243,6 @@ main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-world
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening:is([data-scene-tier=balanced],[data-scene-tier=lite],[data-scene-tier=reduced]) [data-mobile-look=future] .hero-attire-source{opacity:1!important}
 }
 @media(prefers-reduced-motion:reduce){.studio-paper-flow,.studio-type-window{display:none!important}}
-@media(forced-colors:active){main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition{cursor:auto!important}}
 
 @media(max-width:899px){
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .studio-scene01{transition:background-color .65s ease}
