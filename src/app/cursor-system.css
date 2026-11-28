@@ -1,11 +1,8 @@
-/* Liquid Morph / Global ZM cursor. The gold pin never leaves the true
-   click point. Only the surrounding ink surface deforms. */
-.zm-liquid-cursor{display:none;position:fixed;inset:0 auto auto 0;width:64px;height:64px;margin:-32px 0 0 -32px;z-index:2147483647;pointer-events:none!important;user-select:none;contain:layout style;transform:translate3d(-100px,-100px,0)}
-.zm-liquid-cursor svg{display:block;width:100%;height:100%;overflow:visible}
-.zm-liquid-cursor .zm-liquid-surface{fill:#25372a;stroke:#f5f0df;stroke-width:1.1;stroke-linejoin:round}
-.zm-liquid-cursor .zm-liquid-glint{fill:#e3bd53;stroke:#27372a;stroke-width:.55}
+/* Golden Nib — global cursor; actual pen tip is the click hotspot. */
+.zm-nib-layer{display:none;position:fixed;inset:0;pointer-events:none!important;z-index:2147483647;user-select:none;contain:layout style}
+.zm-nib-layer svg{display:block;width:100%;height:100%;overflow:hidden}
 @media(hover:hover) and (pointer:fine){
- :root{--zm-cursor-default:url("/cursors/liquid-morph/rest.svg") 12 12,auto;--zm-cursor-link:url("/cursors/liquid-morph/rest.svg") 12 12,pointer;--zm-cursor-home:var(--zm-cursor-link);--zm-cursor-alt:var(--zm-cursor-link);--zm-cursor-mail:var(--zm-cursor-link);--zm-cursor-text:text}
+ :root{--zm-cursor-default:url("/cursors/golden-nib/rest.svg") 3 3,auto;--zm-cursor-link:url("/cursors/golden-nib/rest.svg") 3 3,pointer;--zm-cursor-home:var(--zm-cursor-link);--zm-cursor-alt:var(--zm-cursor-link);--zm-cursor-mail:var(--zm-cursor-link);--zm-cursor-text:text}
  html,body{cursor:var(--zm-cursor-default)}
  :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]){cursor:var(--zm-cursor-link)!important}
  :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true])) *{cursor:inherit!important}
@@ -14,10 +11,10 @@
  input[type=range]{cursor:ew-resize!important}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none){
- html[data-zm-liquid=active] .zm-liquid-cursor{display:block}
- html[data-zm-liquid=active],html[data-zm-liquid=active] body,html[data-zm-liquid=active] body :is(*,#zm-liquid-priority):not(#zm-liquid-unused){cursor:none!important}
+ html[data-zm-nib=active] .zm-nib-layer{display:block}
+ html[data-zm-nib=active],html[data-zm-nib=active] body,html[data-zm-nib=active] body :is(*,#zm-nib-priority):not(#zm-nib-unused){cursor:none!important}
 }
 @media(forced-colors:active),(prefers-reduced-motion:reduce){
- .zm-liquid-cursor{display:none!important}
+ .zm-nib-layer{display:none!important}
  :root{--zm-cursor-default:auto;--zm-cursor-link:pointer;--zm-cursor-home:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-text:text}
 }
