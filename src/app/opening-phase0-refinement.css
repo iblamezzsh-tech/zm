@@ -230,7 +230,7 @@ main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-world
 @keyframes zm-world-portrait-mobile{from{translate:-2px 2px;scale:1}to{translate:3px -4px;scale:1.008}}
 @media(hover:hover) and (pointer:fine){
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition{cursor:default}
- main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition[data-studio-focus=portrait]{cursor:url("/cursors/studio/reveal.svg") 16 16,crosshair}
+ main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition[data-studio-focus=portrait]{cursor:default}
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-composition[data-studio-focus=paper]{cursor:url("/cursors/studio/pen.svg") 4 3,auto}
  main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening :is(.caption h2,.hero-note p,.caption .eyebrow){cursor:text}
  main.zm-phase0-home>.site-header :is(a[href],button:not(:disabled)){cursor:pointer!important}
