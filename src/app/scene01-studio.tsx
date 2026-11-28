@@ -40,7 +40,7 @@ export default function Scene01Studio(){
   function move(e:PointerEvent){if(!running||!fine.matches||e.pointerType!=="mouse")return;
    const x=Math.max(-1,Math.min(1,((e.clientX-rect.left)/rect.width-.5)*2)),y=Math.max(-1,Math.min(1,((e.clientY-rect.top)/rect.height-.5)*2));
    moveX(x*21);moveY(y*12);
-   const photo=plane.getBoundingClientRect();const aspect=1070/850;const width=Math.min(photo.width,photo.height*aspect);const inPhoto=Math.abs(e.clientX-(photo.left+photo.width/2))<width*.235&&e.clientY>photo.top+photo.height*.12;
+   const photo=plane!.getBoundingClientRect();const aspect=1070/850;const width=Math.min(photo.width,photo.height*aspect);const inPhoto=Math.abs(e.clientX-(photo.left+photo.width/2))<width*.235&&e.clientY>photo.top+photo.height*.12;
    stage!.dataset.studioFocus=e.target instanceof Element&&e.target.closest("a,button,.caption,.hero-note")?"copy":inPhoto?"portrait":"paper";
   }
   function leave(){delete stage!.dataset.studioFocus;if(running){moveX(0);moveY(0)}else{camera.x=camera.y=0;draw()}}
