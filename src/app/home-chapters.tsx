@@ -79,8 +79,8 @@ export default function HomeChapters({phase0=true}:{phase0?:boolean}={}){
     <div className="home-hero zm-opening-portrait"><Portrait refined={phase0}/></div>
    </div>
   </section>
-  {!phase0&&<>
   <DeskSequence/>
+  {!phase0&&<>
   <section className="ed-manifesto" id="introduction" data-motion-scene="manifesto" data-ed-scene data-ed-theme="dark"><PageAtmosphere kind="story" dark/>
    <div className="ed-gutter ed-caption"><span>01 / ANDIJAN, UZBEKISTAN</span><span>A PORTRAIT IN PROGRESS</span></div>
    <div className="ed-manifesto-portrait" data-ed-reveal><img src="/images/portrait-present.webp" alt="ZiyoMuhammad" fetchPriority="low" decoding="async"/><span>FIG. 01 — THE PRESENT</span></div>
