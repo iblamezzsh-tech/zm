@@ -14,6 +14,37 @@ import {gsap} from "gsap";
 const Util={lerp:(a,b,n)=>(1-n)*a+n*b,map:(v,imin,imax,omin,omax)=>(v-imin)*(omax-omin)/(imax-imin)+omin};
 const NATIVE='input:not([type]),input[type=text],input[type=email],input[type=search],input[type=password],input[type=url],input[type=tel],input[type=number],input[type=range],textarea,[contenteditable]:not([contenteditable=false]),button:disabled,input:disabled,[aria-disabled=true],iframe,dialog[open]';
 const ACTION='a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]';
+// Fit the original eight-point path around a real button, retaining its
+// Simplex Noise samples. Tangent handles trace a rounded rectangle rather
+// than a stretched ellipse (which would cut across the button corners).
+export function buttonContour(width,height,radius,padding=8){
+ const x=Math.max(15,width/2+padding),y=Math.max(15,height/2+padding);
+ const r=Math.max(3,Math.min(radius+padding,x-.01,y-.01)),k=r*.5522847498;
+ const a=(2*x-2*r)/3,b=(2*y-2*r)/3;
+ return [
+  [-x+r,-y,-k,0,a,0],[x-r,-y,-a,0,k,0],
+  [x,-y+r,0,-k,0,b],[x,y-r,0,-b,0,k],
+  [x-r,y,k,0,-a,0],[-x+r,y,a,0,-k,0],
+  [-x,y-r,0,k,0,-b],[-x,-y+r,0,b,0,-k]
+ ];
+}
+function contourOrder(rest){
+ const sample=buttonContour(32,32,8,0);
+ let best=-Infinity,order=[];
+ for(const dir of [1,-1])for(let start=0;start<8;start++){
+  const indices=rest.map((_,i)=>(start+dir*i+16)%8);
+  let score=0;for(let i=0;i<8;i++){const p=rest[i],q=sample[indices[i]];score+=(p[0]*q[0]+p[1]*q[1])/(Math.hypot(p[0],p[1])*Math.hypot(q[0],q[1]))}
+  if(score>best){best=score;order=indices.map(index=>({index,reverse:dir===-1}))}
+ }
+ return order;
+}
+function isButtonSurface(node){
+ if(!node)return false;
+ if(node.matches('button,[role="button"],summary,.minimal-connect,.minimal-menu-trigger,.minimal-identity,input[type=checkbox],input[type=radio],select'))return true;
+ const style=getComputedStyle(node);
+ return parseFloat(style.borderTopWidth)>0||parseFloat(style.borderTopLeftRadius)>0||style.display==="inline-flex"||style.display==="flex";
+}
+
 class MagneticNoise {
  constructor(canvas,inner){
   this.canvas=canvas;this.innerCursor=inner;this.scope=new paper.PaperScope();
@@ -53,8 +84,17 @@ class MagneticNoise {
 
     const noiseObjects = polygon.segments.map(() => new SimplexNoise());
     let bigCoordinates = [];
+    const rest=polygon.segments.map(s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y]);
+    const order=contourOrder(rest);
+    let fittingButton=false;
+    const readSegment=s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y];
+    function morphSegment(segment,target,amount){const current=readSegment(segment),v=current.map((n,i)=>Util.lerp(n,target[i],amount));segment.point.set(v[0],v[1]);segment.handleIn.set(v[2],v[3]);segment.handleOut.set(v[4],v[5]);return Math.max(...v.map((n,i)=>Math.abs(n-target[i])))}
 
     paper.view.onFrame = event => {
+      // Track the actual moving control, not a stale hover rectangle.
+      const control=this.buttonTarget?.isConnected?this.buttonTarget:null;
+      const box=control?.getBoundingClientRect();
+      if(box){this.stuckX=box.left+box.width/2;this.stuckY=box.top+box.height/2}
       if (!this.isStuck) {
         // move circle around normally
         this.lastX = Util.lerp(this.lastX, this.clientX, this.outerCursorSpeed);
@@ -65,6 +105,29 @@ class MagneticNoise {
         this.lastX = Util.lerp(this.lastX, this.stuckX, this.outerCursorSpeed);
         this.lastY = Util.lerp(this.lastY, this.stuckY, this.outerCursorSpeed);
         this.group.position = new paper.Point(this.lastX, this.lastY);
+      }
+
+      // Button hover is the only requested departure from original Demo 4:
+      // wrap the full bounding box with the same eight points and noise.
+      if(box||fittingButton){
+        if(!fittingButton){isNoisy=false;bigCoordinates=[];fittingButton=true}
+        const style=control?getComputedStyle(control):null;
+        const radius=style?parseFloat(style.borderTopLeftRadius)||0:0;
+        const contour=box?buttonContour(box.width,box.height,radius):null;
+        let error=0;
+        polygon.segments.forEach((segment,i)=>{
+          let target=rest[i];
+          if(contour){
+            const {index,reverse}=order[i],q=contour[index];
+            const dx=Util.map(noiseObjects[i].noise2D(event.count/noiseScale,0),-1,1,-noiseRange,noiseRange);
+            const dy=Util.map(noiseObjects[i].noise2D(event.count/noiseScale,1),-1,1,-noiseRange,noiseRange);
+            target=[q[0]+dx,q[1]+dy,reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
+          }
+          error=Math.max(error,morphSegment(segment,target,box?.20:.22));
+        });
+        polygon.fillColor="transparent";polygon.strokeColor=strokeColor;
+        if(!box&&error<.08){polygon.segments.forEach((segment,i)=>morphSegment(segment,rest[i],1));fittingButton=false}
+        return;
       }
 
       if (this.isStuck && polygon.bounds.width < shapeBounds.width) {
@@ -145,7 +208,8 @@ class MagneticNoise {
   const action=node.closest(ACTION);
   // Original magnetic noisy-circle behavior for links and buttons throughout
   // the site, with the original fast filled-hover state on external/utility links.
-  const filled=!!action?.matches('a[href^="http://"],a[href^="https://"],a[href^="mailto:"]');
+  this.buttonTarget=isButtonSurface(action)?action:null;
+  const filled=!this.buttonTarget&&!!action?.matches('a[href^="http://"],a[href^="https://"],a[href^="mailto:"]');
   this.isStuck=!!action&&!filled;
   if(this.isStuck){const b=action.getBoundingClientRect();this.stuckX=Math.round(b.left+b.width/2);this.stuckY=Math.round(b.top+b.height/2)}
   if(filled!==this.fillOuterCursor){
@@ -158,7 +222,7 @@ class MagneticNoise {
  }
  hide(){
   if(!this.showCursor)return;
-  clearTimeout(this.unveilTimer);this.showCursor=false;this.isStuck=false;this.fillOuterCursor=false;this.outerCursorSpeed=1;
+  clearTimeout(this.unveilTimer);this.buttonTarget=null;this.showCursor=false;this.isStuck=false;this.fillOuterCursor=false;this.outerCursorSpeed=1;
   delete document.documentElement.dataset.zmNoise;gsap.killTweensOf(this.innerCursor);gsap.set(this.innerCursor,{opacity:1});
   this.scope.view.pause();
  }
