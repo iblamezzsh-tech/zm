@@ -2,6 +2,7 @@ import ArrowIcon from "./arrow-icon";
 import Link from "next/link";
 import Portrait from "./portrait";
 import DeskSequence from "./desk-sequence";
+import DeskWorld from "./desk-world";
 import Signature from "./signature";
 import ProjectEdition from "./project-edition";
 import ProjectStory from "./project-story-v115";
@@ -79,6 +80,7 @@ export default function HomeChapters({phase0=true}:{phase0?:boolean}={}){
     <div className="home-hero zm-opening-portrait"><Portrait refined={phase0}/></div>
    </div>
   </section>
+  {phase0&&<DeskWorld/>}
   {!phase0&&<>
   <DeskSequence/>
   <section className="ed-manifesto" id="introduction" data-motion-scene="manifesto" data-ed-scene data-ed-theme="dark"><PageAtmosphere kind="story" dark/>
