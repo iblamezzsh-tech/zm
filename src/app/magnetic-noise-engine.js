@@ -88,7 +88,26 @@ class MagneticNoise {
     const order=contourOrder(rest);
     let fittingButton=false;
     const readSegment=s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y];
-    function morphSegment(segment,target,amount){const current=readSegment(segment),v=current.map((n,i)=>Util.lerp(n,target[i],amount));segment.point.set(v[0],v[1]);segment.handleIn.set(v[2],v[3]);segment.handleOut.set(v[4],v[5]);return Math.max(...v.map((n,i)=>Math.abs(n-target[i])))}
+    const writeSegment=(segment,v)=>{segment.point.set(v[0],v[1]);segment.handleIn.set(v[2],v[3]);segment.handleOut.set(v[4],v[5])};
+    // Keep a noise-free base separate from the animated path. Interpolating
+    // the noise itself changes the original Codrops movement.
+    let buttonGrowth=0,lastContour=null;
+    const noiseGuide=new paper.Path.RegularPolygon(new paper.Point(0,0),segments,radius);
+    noiseGuide.remove();
+    noiseGuide.scale(shapeBounds.width/noiseGuide.bounds.width);
+    noiseGuide.smooth();
+    const guideRest=noiseGuide.segments.map(readSegment);
+    function originalNoiseFrame(event){
+      noiseGuide.segments.forEach((segment,i)=>{
+        const noiseX=noiseObjects[i].noise2D(event.count/noiseScale,0);
+        const noiseY=noiseObjects[i].noise2D(event.count/noiseScale,1);
+        const distortionX=Util.map(noiseX,-1,1,-noiseRange,noiseRange);
+        const distortionY=Util.map(noiseY,-1,1,-noiseRange,noiseRange);
+        segment.point.set(guideRest[i][0]+distortionX,guideRest[i][1]+distortionY);
+      });
+      noiseGuide.smooth();
+      return noiseGuide.segments.map((segment,i)=>readSegment(segment).map((n,j)=>n-guideRest[i][j]));
+    }
 
     paper.view.onFrame = event => {
       // Track the actual moving control, not a stale hover rectangle.
@@ -110,23 +129,35 @@ class MagneticNoise {
       // Button hover is the only requested departure from original Demo 4:
       // wrap the full bounding box with the same eight points and noise.
       if(box||fittingButton){
-        if(!fittingButton){isNoisy=false;bigCoordinates=[];fittingButton=true}
+        if(!fittingButton){
+          // Start from the actual outline, but never feed the animated noise
+          // back into the geometry's interpolation.
+          buttonGrowth=Math.max(30,Math.min(shapeBounds.width,polygon.bounds.width));
+          isNoisy=false;bigCoordinates=[];fittingButton=true;
+        }
         const style=control?getComputedStyle(control):null;
         const radius=style?parseFloat(style.borderTopLeftRadius)||0:0;
-        const contour=box?buttonContour(box.width,box.height,radius):null;
-        let error=0;
+        if(box)lastContour=buttonContour(box.width,box.height,radius);
+        const contour=lastContour;
+        // Original 1.08 expansion / 0.92 contraction timing. The virtual
+        // diameter determines progress independent of the target aspect ratio.
+        buttonGrowth=box?Math.min(shapeBounds.width,buttonGrowth*1.08):Math.max(30,buttonGrowth*.92);
+        const progress=(buttonGrowth-30)/(shapeBounds.width-30);
+        const noise=box&&buttonGrowth>=shapeBounds.width?originalNoiseFrame(event):null;
         polygon.segments.forEach((segment,i)=>{
           let target=rest[i];
           if(contour){
             const {index,reverse}=order[i],q=contour[index];
-            const dx=Util.map(noiseObjects[i].noise2D(event.count/noiseScale,0),-1,1,-noiseRange,noiseRange);
-            const dy=Util.map(noiseObjects[i].noise2D(event.count/noiseScale,1),-1,1,-noiseRange,noiseRange);
-            target=[q[0]+dx,q[1]+dy,reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
+            target=[q[0],q[1],reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
           }
-          error=Math.max(error,morphSegment(segment,target,box?.20:.22));
+          const desired=rest[i].map((n,j)=>Util.lerp(n,target[j],progress));
+          // Only follow changes in the button's dimensions; the original
+          // per-frame noise and smoothed handle deltas are applied directly.
+          const base=desired;
+          writeSegment(segment,noise?base.map((n,j)=>n+noise[i][j]):base);
         });
         polygon.fillColor="transparent";polygon.strokeColor=strokeColor;
-        if(!box&&error<.08){polygon.segments.forEach((segment,i)=>morphSegment(segment,rest[i],1));fittingButton=false}
+        if(!box&&buttonGrowth<=30){polygon.segments.forEach((segment,i)=>writeSegment(segment,rest[i]));fittingButton=false;lastContour=null}
         return;
       }
 
