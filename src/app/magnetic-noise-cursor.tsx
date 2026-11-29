@@ -1,5 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
+import type paper from "paper";
+import type SimplexNoise from "simplex-noise";
 /**
  * Adapted from Stefan Kaltenegger's Magnetic Noisy Circle / Demo 4.
  * Copyright 2019 Codrops. Original demo.js licensed under MIT.
@@ -11,6 +13,15 @@ import {useEffect,useRef} from "react";
  */
 const NATIVE='input:not([type]),input[type="text"],input[type="email"],input[type="search"],input[type="password"],input[type="url"],input[type="tel"],input[type="number"],textarea,[contenteditable]:not([contenteditable="false"]),input[type="range"],button:disabled,input:disabled,[aria-disabled="true"],iframe,dialog[open]';
 const ACTION='a[href],button:not(:disabled),summary,[role="button"]:not([aria-disabled="true"]),select,label[for],input[type="checkbox"],input[type="radio"]';
+type CursorLibraries={paper:typeof paper;SimplexNoise:typeof SimplexNoise};
+let libraryPromise:Promise<CursorLibraries>|undefined;
+function loadScript(src:string){return new Promise<void>((resolve,reject)=>{const tag=document.createElement("script");tag.src=src;tag.async=true;tag.onload=()=>resolve();tag.onerror=()=>{tag.remove();reject(new Error("Unable to load "+src))};document.head.appendChild(tag)})}
+function libraries(){
+ const w=window as unknown as Partial<CursorLibraries>;
+ if(w.paper&&w.SimplexNoise)return Promise.resolve(w as CursorLibraries);
+ if(!libraryPromise)libraryPromise=Promise.all([w.paper?Promise.resolve():loadScript("/cursors/magnetic/paper-core.min.js"),w.SimplexNoise?Promise.resolve():loadScript("/cursors/magnetic/simplex-noise.js")]).then(()=>{if(!w.paper||!w.SimplexNoise)throw new Error("Cursor dependencies unavailable");return w as CursorLibraries}).catch(e=>{libraryPromise=undefined;throw e});
+ return libraryPromise;
+}
 export default function MagneticNoiseCursor(){
  const canvas=useRef<HTMLCanvasElement>(null),dot=useRef<HTMLDivElement>(null);
  useEffect(()=>{
@@ -18,9 +29,8 @@ export default function MagneticNoiseCursor(){
   const html=document.documentElement,media=matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none)");
   let disposed=false,cleanup:(()=>void)|undefined;
   if(!media.matches)return;
-  void Promise.all([import("paper"),import("simplex-noise")]).then(([paperModule,noiseModule])=>{
+  void libraries().then(({paper,SimplexNoise})=>{
    if(disposed)return;
-   const paper=paperModule.default,SimplexNoise=noiseModule.default;
    const scope=new paper.PaperScope();scope.setup(cv);
    const polygon=new scope.Path.RegularPolygon(new scope.Point(0,0),8,15);
    const strokeColor=new scope.Color("#b18c35");strokeColor.alpha=.80;

@@ -8,8 +8,8 @@
     "start": "next start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "prebuild": "node scripts/prepare-certificates.mjs && node scripts/prepare-portraits.mjs",
-    "predev": "node scripts/prepare-certificates.mjs && node scripts/prepare-portraits.mjs",
+    "prebuild": "node scripts/prepare-certificates.mjs && node scripts/prepare-portraits.mjs && node scripts/prepare-cursor.mjs",
+    "predev": "node scripts/prepare-certificates.mjs && node scripts/prepare-portraits.mjs && node scripts/prepare-cursor.mjs",
     "test:motion": "node --experimental-strip-types scripts/test-motion.mjs",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:portrait": "node scripts/test-portrait-matte.mjs"
