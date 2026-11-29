@@ -84,33 +84,53 @@ class MagneticNoise {
 
     const noiseObjects = polygon.segments.map(() => new SimplexNoise());
     let bigCoordinates = [];
-    const rest=polygon.segments.map(s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y]);
-    const order=contourOrder(rest);
-    let fittingButton=false;
+    // The original polygon remains the sole animation source. The fitted
+    // outline is a second Paper.js path, projected from its actual motion.
     const readSegment=s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y];
     const writeSegment=(segment,v)=>{segment.point.set(v[0],v[1]);segment.handleIn.set(v[2],v[3]);segment.handleOut.set(v[4],v[5])};
-    // Keep a noise-free base separate from the animated path. Interpolating
-    // the noise itself changes the original Codrops movement.
-    let buttonGrowth=0,lastContour=null;
-    const noiseGuide=new paper.Path.RegularPolygon(new paper.Point(0,0),segments,radius);
-    noiseGuide.remove();
-    noiseGuide.scale(shapeBounds.width/noiseGuide.bounds.width);
-    noiseGuide.smooth();
-    const guideRest=noiseGuide.segments.map(readSegment);
-    function originalNoiseFrame(event){
-      noiseGuide.segments.forEach((segment,i)=>{
-        const noiseX=noiseObjects[i].noise2D(event.count/noiseScale,0);
-        const noiseY=noiseObjects[i].noise2D(event.count/noiseScale,1);
-        const distortionX=Util.map(noiseX,-1,1,-noiseRange,noiseRange);
-        const distortionY=Util.map(noiseY,-1,1,-noiseRange,noiseRange);
-        segment.point.set(guideRest[i][0]+distortionX,guideRest[i][1]+distortionY);
+    const rest=polygon.segments.map(readSegment),restWidth=polygon.bounds.width;
+    const order=contourOrder(rest);
+    const fitted=polygon.clone();fitted.remove();
+    const fittedGroup=new paper.Group([fitted]);fittedGroup.applyMatrix=false;fittedGroup.visible=false;
+    let canonicalBase=null,lastContour=null,lastBox=null;
+    const magnitude=(v,j)=>Math.hypot(v[j],v[j+1]);
+    function projectButton(event){
+      const target=this.buttonTarget?.isConnected?this.buttonTarget:null;
+      const box=target?.getBoundingClientRect();
+      if(box&&box.width>0&&box.height>0){
+        const r=parseFloat(getComputedStyle(target).borderTopLeftRadius)||0;
+        lastContour=buttonContour(box.width,box.height,r);lastBox=box;
+      }
+      if(!lastContour||!lastBox){polygon.visible=true;fittedGroup.visible=false;return}
+      const base=canonicalBase||polygon.segments.map(readSegment);
+      const diameter=canonicalBase?shapeBounds.width:Math.max(restWidth,Math.min(shapeBounds.width,polygon.bounds.width));
+      const progress=Math.max(0,Math.min(1,(diameter-restWidth)/(shapeBounds.width-restWidth)));
+      if(!box&&progress<=.001){lastContour=null;lastBox=null;polygon.visible=true;fittedGroup.visible=false;return}
+      polygon.visible=false;fittedGroup.visible=true;
+      // Same actual original noise trajectory, projected into the real
+      // button dimensions. The 8px gap stays clear: max point offset is
+      // 7px even on a very wide button. Scale tangent deltas with their
+      // corresponding edge length to keep the long sides alive.
+      const pointGain=Math.min(1.75,Math.max(1,(Math.max(lastBox.width,lastBox.height)+16)/shapeBounds.width));
+      fitted.segments.forEach((segment,i)=>{
+        const {index,reverse}=order[i],q=lastContour[index];
+        const target=[q[0],q[1],reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
+        const current=readSegment(polygon.segments[i]);
+        const geometry=rest[i].map((n,j)=>Util.lerp(n,target[j],progress));
+        if(canonicalBase){
+          const d=current.map((n,j)=>n-base[i][j]);
+          const inGain=Math.min(3.2,Math.max(pointGain,magnitude(target,2)/Math.max(1,magnitude(base[i],2))));
+          const outGain=Math.min(3.2,Math.max(pointGain,magnitude(target,4)/Math.max(1,magnitude(base[i],4))));
+          const gains=[pointGain,pointGain,inGain,inGain,outGain,outGain];
+          writeSegment(segment,geometry.map((n,j)=>n+d[j]*gains[j]));
+        }else writeSegment(segment,geometry);
       });
-      noiseGuide.smooth();
-      return noiseGuide.segments.map((segment,i)=>readSegment(segment).map((n,j)=>n-guideRest[i][j]));
+      // Use the original group translation, without a second easing.
+      fittedGroup.matrix.tx=this.lastX;fittedGroup.matrix.ty=this.lastY;
+      fitted.strokeColor=strokeColor;fitted.fillColor="transparent";
     }
 
     paper.view.onFrame = event => {
-      // Track the actual moving control, not a stale hover rectangle.
       const control=this.buttonTarget?.isConnected?this.buttonTarget:null;
       const box=control?.getBoundingClientRect();
       if(box){this.stuckX=box.left+box.width/2;this.stuckY=box.top+box.height/2}
@@ -126,41 +146,6 @@ class MagneticNoise {
         this.group.position = new paper.Point(this.lastX, this.lastY);
       }
 
-      // Button hover is the only requested departure from original Demo 4:
-      // wrap the full bounding box with the same eight points and noise.
-      if(box||fittingButton){
-        if(!fittingButton){
-          // Start from the actual outline, but never feed the animated noise
-          // back into the geometry's interpolation.
-          buttonGrowth=Math.max(30,Math.min(shapeBounds.width,polygon.bounds.width));
-          isNoisy=false;bigCoordinates=[];fittingButton=true;
-        }
-        const style=control?getComputedStyle(control):null;
-        const radius=style?parseFloat(style.borderTopLeftRadius)||0:0;
-        if(box)lastContour=buttonContour(box.width,box.height,radius);
-        const contour=lastContour;
-        // Original 1.08 expansion / 0.92 contraction timing. The virtual
-        // diameter determines progress independent of the target aspect ratio.
-        buttonGrowth=box?Math.min(shapeBounds.width,buttonGrowth*1.08):Math.max(30,buttonGrowth*.92);
-        const progress=(buttonGrowth-30)/(shapeBounds.width-30);
-        const noise=box&&buttonGrowth>=shapeBounds.width?originalNoiseFrame(event):null;
-        polygon.segments.forEach((segment,i)=>{
-          let target=rest[i];
-          if(contour){
-            const {index,reverse}=order[i],q=contour[index];
-            target=[q[0],q[1],reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
-          }
-          const desired=rest[i].map((n,j)=>Util.lerp(n,target[j],progress));
-          // Only follow changes in the button's dimensions; the original
-          // per-frame noise and smoothed handle deltas are applied directly.
-          const base=desired;
-          writeSegment(segment,noise?base.map((n,j)=>n+noise[i][j]):base);
-        });
-        polygon.fillColor="transparent";polygon.strokeColor=strokeColor;
-        if(!box&&buttonGrowth<=30){polygon.segments.forEach((segment,i)=>writeSegment(segment,rest[i]));fittingButton=false;lastContour=null}
-        return;
-      }
-
       if (this.isStuck && polygon.bounds.width < shapeBounds.width) {
         // scale up the shape
         polygon.scale(1.08);
@@ -172,6 +157,7 @@ class MagneticNoise {
           });
           isNoisy = false;
           bigCoordinates = [];
+          canonicalBase=null;
         }
 
         // scale down the shape
@@ -185,6 +171,7 @@ class MagneticNoise {
 
         // first get coordinates of large circle
         if (bigCoordinates.length === 0) {
+          canonicalBase=polygon.segments.map(readSegment);
           polygon.segments.forEach((segment, i) => {
             bigCoordinates[i] = [segment.point.x, segment.point.y];
           });
@@ -215,6 +202,7 @@ class MagneticNoise {
       }
 
       polygon.smooth();
+      projectButton.call(this,event);
     };
   }
 

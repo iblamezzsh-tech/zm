@@ -5,3 +5,5 @@ Integrated from Stefan Kaltenegger's [Codrops Custom Cursor Effects, Demo 4](htt
 Button contour adaptation (requested): the original eight-point cursor morphs to the hovered control's actual rounded bounds plus 8px padding, using the same noise samples, speed and distortion amplitude. Ordinary cursor and non-button link behavior remain the original Demo 4.
 
 Motion correction: button bounds remain fitted; removed the added low-pass interpolation of noise. A detached original Paper.js polygon produces direct Simplex Noise point/handle deltas with the original smoothing operation. The button geometry uses the original 1.08/0.92 expansion/contraction factors; no new easing is applied to the noise.
+
+Projection correction: removed the separate hover noise simulator. The original visible polygon's animation runs continuously, unchanged; the fitted button contour is a separate Paper.js path projected from that exact polygon's frame-to-frame control-point motion. Displacements are proportional to target geometry and constrained to preserve the existing clearance. Only the fitted display geometry changes.
