@@ -124,5 +124,25 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const releaseFence=()=>{if(fence){gl.deleteSync(fence);fence=null}};
  function gpuAvailable(){if(!fence)return true;const status=gl.clientWaitSync(fence,0,0);if(status===gl.TIMEOUT_EXPIRED)return false;releaseFence();return true}
  let lastW=0,lastH=0,lastLow=false;
- return {inkReady,projectInk(){camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})},draw(p,w,h,low,journey){if(disposed)return false;if(!gpuAvailable())return false;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};const map=journey&&!journey.ink?blankTex:paperTex;if(paperMesh.material.map!==map){paperMesh.material.map=map}camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
+ function projectInk(){camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})}
+ function paint(p:number,w:number,h:number,low:boolean,journey?:{ink:boolean}){
+  if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}
+  const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};paperMesh.material.map=journey&&!journey.ink?blankTex:paperTex;
+  camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)
+ }
+ function capture(target:HTMLCanvasElement){target.width=canvas.width;target.height=canvas.height;const ctx=target.getContext("2d");if(!ctx)throw Error("Macro surface unavailable");ctx.drawImage(canvas,0,0);return ctx}
+ function rgb(a:Uint8ClampedArray,i=0){return "rgb("+a[i]+","+a[i+1]+","+a[i+2]+")"}
+ async function prepareMacro(w:number,h:number,low:boolean,blank:HTMLCanvasElement,signed:HTMLCanvasElement){
+  // Both stills come from the same full-resolution 3D camera, light and geometry.
+  // Prepare once, before the visible handoff. No readback or render at the cut.
+  while(!disposed&&!gpuAvailable())await prepareSlice();if(disposed)throw Error("Desk disposed");
+  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:false});const blankCtx=capture(blank);const anchors=projectInk();
+  const paperColor=rgb(blankCtx.getImageData(Math.floor(blank.width/2),Math.floor(blank.height/2),1,1).data);
+  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:true});const signedCtx=capture(signed);
+  const x=Math.max(0,Math.min(signed.width-24,Math.round(anchors[1].x*signed.width/w)-12)),y=Math.max(0,Math.min(signed.height-24,Math.round(anchors[1].y*signed.height/h)-12));
+  const pixels=signedCtx.getImageData(x,y,24,24).data;let darkest=0,best=Infinity;for(let i=0;i<pixels.length;i+=4){const l=pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722;if(l<best){best=l;darkest=i}}
+  const inkColor=best<90?rgb(pixels,darkest):"#080706";
+  return {anchors,paperColor,inkColor}
+ }
+ return {inkReady,projectInk,prepareMacro,draw(p,w,h,low,journey){if(disposed||!gpuAvailable())return false;paint(p,w,h,low,journey);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
 }

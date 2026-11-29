@@ -5,14 +5,17 @@ import {subscribeMotion,requestMotionFrame} from "./motion-clock";
 import {INK_ANCHORS,clamp,smooth,interpolateInk,inkMatrix} from "./desk-signature-registration";
 import "./desk-world.css";
 export default function DeskWorld(){
- const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null);
+ const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null),blankMacro=useRef<HTMLCanvasElement>(null),signedMacro=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
-  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current;if(!s||!f||!c||!bridge)return;
+  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current,blank=blankMacro.current,signed=signedMacro.current;if(!s||!f||!c||!bridge||!blank||!signed)return;
   const track=s.closest<HTMLElement>(".zm-portrait-desk-track"),flow=s.closest<HTMLElement>(".editorial-flow"),hero=track?.querySelector<HTMLElement>("#film-present"),source=hero?.querySelector<SVGSVGElement>(".ed-opening-signature svg");
   const desktop=matchMedia("(min-width:900px) and (min-height:500px) and (pointer:fine)"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let alive=true,near=false,loading=false,failed=false,last="",lastFrame="",registration:{key:string;start:{x:number;y:number}[];end:{x:number;y:number}[];color:string}|null=null,world:Awaited<ReturnType<typeof import("./desk-world-engine").createWorld>>|null=null;
+  let macro:{key:string;anchors:{x:number;y:number}[];paperColor:string;inkColor:string}|null=null,macroLoading=false,queued=false;
+  function macroPhase(value:string){if(s!.dataset.macro!==value)s!.dataset.macro=value}
+  function phase(value:string){if(track&&track.dataset.deskBridge!==value)track.dataset.deskBridge=value}
   function fallback(){reset();if(track)track.dataset.deskBridge="fallback";requestMotionFrame()}
-  function reset(){registration=null;track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
+  function reset(){registration=null;macroPhase("off");track?.style.removeProperty("--macro-paper-color");s!.style.removeProperty("--macro-texture");track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
   function draw(){
    if(!alive||document.hidden||!near)return;
    const unified=!!(desktop.matches&&!reduced.matches&&flow?.dataset.edCinema==="true"&&track&&track.dataset.deskBridge!=="fallback"&&source);
@@ -21,43 +24,59 @@ export default function DeskWorld(){
    if(!world||failed)return;
    const r=s!.getBoundingClientRect(),width=f!.clientWidth,height=f!.clientHeight;
    if(!width||!height||r.bottom<0||r.top>innerHeight)return;
-   const valid=unified&&!!world.projectInk&&world.inkReady===true;
+   const valid=unified&&!!world.prepareMacro&&world.inkReady===true;
    if(unified&&!valid){fallback()}
-   const p=valid?clamp(-track!.getBoundingClientRect().top/Math.max(1,track!.offsetHeight-height)):lite?1:clamp(-r.top/Math.max(1,s!.offsetHeight-height));
+   const low=lite||tier==="balanced",p=valid?clamp(-track!.getBoundingClientRect().top/Math.max(1,track!.offsetHeight-height)):lite?1:clamp(-r.top/Math.max(1,s!.offsetHeight-height));
+   const sizeKey=width+":"+height+":"+low;
+   if(valid&&macro?.key!==sizeKey){
+    if(!macroLoading){macroLoading=true;world.prepareMacro!(width,height,low,blank!,signed!).then(data=>{macroLoading=false;if(!alive)return;macro={key:sizeKey,...data};last="";lastFrame="";registration=null;track!.style.setProperty("--macro-paper-color",data.paperColor);s!.dataset.macroReady="true";requestMotionFrame()}).catch(()=>{macroLoading=false;if(alive){failed=true;s!.dataset.status="fallback";fallback()}})}
+    return
+   }
    const key=[p.toFixed(6),width,height,tier,valid].join(":");if(last===key)return;
    try{
-    // Skip only identical camera holds. Preserve all moving poses.
-    const cameraP=valid?(p<=.35?.35:p>=.972?1:p>=.65&&p<=.692?.65:p):p;
-    const frame=[cameraP.toFixed(6),p>=.35,width,height,tier,valid].join(":");
-    if(frame!==lastFrame){const submitted=world.draw(cameraP,width,height,lite||tier==="balanced",valid?{ink:p>=.35}:undefined);if(submitted===false){requestMotionFrame();return}lastFrame=frame;registration=null}
-    last=key;
-    if(s!.dataset.status!=="ready")s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);
-    if(!valid){reset();if(unified)track!.dataset.deskBridge="fallback";return}
-    // Single overlay has the exact original ink; the paper map is blank until ownership transfers.
-    const bed=smooth((p-.145)/.055);const bedValue=bed.toFixed(4);if(track!.style.getPropertyValue("--paper-bed")!==bedValue)track!.style.setProperty("--paper-bed",bedValue);
-    if(p<.20){if(track!.dataset.deskBridge!=="portrait")track!.dataset.deskBridge="portrait";bridge!.removeAttribute("data-active");registration=null;return}
-    if(p>=.35){if(track!.dataset.deskBridge!=="desk")track!.dataset.deskBridge="desk";bridge!.removeAttribute("data-active");return}
-    // Source is settled during registration: measure once per viewport/pose.
-    const registrationKey=width+":"+height;
-    if(!registration||registration.key!==registrationKey){
-     const matrix=source!.getScreenCTM();if(!matrix){reset();return}
-     const bounds=f!.getBoundingClientRect();
-     const start=INK_ANCHORS.map(([x,y])=>{const a=new DOMPoint(x,y).matrixTransform(matrix);return {x:a.x-bounds.left,y:a.y-bounds.top}});
-     registration={key:registrationKey,start,end:world.projectInk!(),color:getComputedStyle(source!).color};
+    if(!valid){
+     if(world.draw(p,width,height,low)===false){requestMotionFrame();return}
+     last=key;s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);reset();if(unified)phase("fallback");return
     }
-    const t=smooth((p-.20)/.075),points=interpolateInk(registration.start,registration.end,t);
-    bridge!.style.transform="matrix("+inkMatrix(points).join(",")+")";
-    const ink=smooth((p-.205)/.125);
-    bridge!.style.color="color-mix(in srgb,"+registration.color+" "+((1-ink)*100)+"%,#080706)";
-    if(bridge!.dataset.active!=="true")bridge!.dataset.active="true";
-    const phase=p<.275?"register":"paper";if(track!.dataset.deskBridge!==phase)track!.dataset.deskBridge=phase;
+    // A single stationary, pre-rendered surface carries the whole match cut.
+    // GPU work resumes only after the ink has transferred to the actual paper.
+    const bed=smooth((p-.145)/.055).toFixed(4);
+    if(track!.style.getPropertyValue("--paper-bed")!==bed)track!.style.setProperty("--paper-bed",bed);
+    const texture=smooth((p-.20)/.075).toFixed(4);if(s!.style.getPropertyValue("--macro-texture")!==texture)s!.style.setProperty("--macro-texture",texture);
+    if(p<.20){phase("portrait");macroPhase("off");bridge!.removeAttribute("data-active");registration=null;lastFrame=""}
+    else if(p<.335){
+     if(!registration||registration.key!==sizeKey){
+      const matrix=source!.getScreenCTM();if(!matrix)return;
+      const bounds=f!.getBoundingClientRect();
+      registration={key:sizeKey,start:INK_ANCHORS.map(([x,y])=>{const a=new DOMPoint(x,y).matrixTransform(matrix);return {x:a.x-bounds.left,y:a.y-bounds.top}}),end:macro!.anchors,color:getComputedStyle(source!).color}
+     }
+     const t=smooth((p-.20)/.075),points=interpolateInk(registration.start,registration.end,t);
+     bridge!.style.transform="matrix("+inkMatrix(points).join(",")+")";
+     const ink=smooth((p-.205)/.125);
+     bridge!.style.color="color-mix(in srgb,"+registration.color+" "+((1-ink)*100)+"%,"+macro!.inkColor+")";
+     if(bridge!.dataset.active!=="true")bridge!.dataset.active="true";
+     macroPhase("blank");phase(p<.275?"register":"paper");lastFrame=""
+    }else if(p<=.36){
+     // Swap two identical camera frames; only the ink changes ownership.
+     macroPhase("signed");phase("desk");bridge!.removeAttribute("data-active");lastFrame=""
+    }else{
+     const cameraP=p<.65?.35+(p-.36)*.30/.29:p>=.972?1:p<=.692?.65:p;
+     const frame=[cameraP.toFixed(6),width,height,tier].join(":");
+     if(frame!==lastFrame){
+      if(s!.dataset.macro!=="live"){macroPhase("signed");phase("desk");bridge!.removeAttribute("data-active")}
+      const submitted=world.draw(cameraP,width,height,low,{ink:true});if(submitted===false){requestMotionFrame();return}
+      lastFrame=frame
+     }
+     macroPhase("live");phase("desk");bridge!.removeAttribute("data-active")
+    }
+    last=key;if(s!.dataset.status!=="ready")s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);
    }catch{failed=true;s!.dataset.status="fallback";fallback()}
   }
   const io=new IntersectionObserver(e=>{near=e.some(v=>v.isIntersecting);requestMotionFrame()},{rootMargin:"120% 0px"});io.observe(track??s);
   const ro=new ResizeObserver(()=>{last="";lastFrame="";registration=null;requestMotionFrame()});ro.observe(f);
   const lost=(e:Event)=>{e.preventDefault();failed=true;s.dataset.status="fallback";fallback()};c.addEventListener("webglcontextlost",lost);
-  const unsub=subscribeMotion(draw);reduced.addEventListener("change",requestMotionFrame);desktop.addEventListener("change",requestMotionFrame);
+  const unsub=subscribeMotion(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;draw()})}});reduced.addEventListener("change",requestMotionFrame);desktop.addEventListener("change",requestMotionFrame);
   return()=>{alive=false;reset();io.disconnect();ro.disconnect();unsub();reduced.removeEventListener("change",requestMotionFrame);desktop.removeEventListener("change",requestMotionFrame);c.removeEventListener("webglcontextlost",lost);world?.dispose()}
  },[]);
- return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><svg viewBox="100 28 478 160" width="478" height="160">{["z","dot","m","tail"].map(id=><use key={id} href={"/brand/signature.svg#"+id} fill="currentColor"/>)}</svg></div></div></section>
+ return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} className="zm-desk-live" aria-hidden="true"/><canvas ref={blankMacro} className="zm-macro-frame zm-macro-blank" aria-hidden="true"/><canvas ref={signedMacro} className="zm-macro-frame zm-macro-signed" aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><svg viewBox="100 28 478 160" width="478" height="160">{["z","dot","m","tail"].map(id=><use key={id} href={"/brand/signature.svg#"+id} fill="currentColor"/>)}</svg></div></div></section>
 }
