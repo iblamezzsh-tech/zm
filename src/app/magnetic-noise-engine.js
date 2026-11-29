@@ -14,44 +14,20 @@ import {gsap} from "gsap";
 const Util={lerp:(a,b,n)=>(1-n)*a+n*b,map:(v,imin,imax,omin,omax)=>(v-imin)*(omax-omin)/(imax-imin)+omin};
 const NATIVE='input:not([type]),input[type=text],input[type=email],input[type=search],input[type=password],input[type=url],input[type=tel],input[type=number],input[type=range],textarea,[contenteditable]:not([contenteditable=false]),button:disabled,input:disabled,[aria-disabled=true],iframe,dialog[open]';
 const ACTION='a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]';
-// Fit the original eight-point path around a real button, retaining its
-// Simplex Noise samples. Tangent handles trace a rounded rectangle rather
-// than a stretched ellipse (which would cut across the button corners).
-export function buttonContour(width,height,radius,padding=8){
- const x=Math.max(15,width/2+padding),y=Math.max(15,height/2+padding);
- const r=Math.max(3,Math.min(radius+padding,x-.01,y-.01)),k=r*.5522847498;
- const a=(2*x-2*r)/3,b=(2*y-2*r)/3;
- return [
-  [-x+r,-y,-k,0,a,0],[x-r,-y,-a,0,k,0],
-  [x,-y+r,0,-k,0,b],[x,y-r,0,-b,0,k],
-  [x-r,y,k,0,-a,0],[-x+r,y,a,0,-k,0],
-  [-x,y-r,0,k,0,-b],[-x,-y+r,0,b,0,-k]
- ];
-}
-function contourOrder(rest){
- const sample=buttonContour(32,32,8,0);
- let best=-Infinity,order=[];
- for(const dir of [1,-1])for(let start=0;start<8;start++){
-  const indices=rest.map((_,i)=>(start+dir*i+16)%8);
-  let score=0;for(let i=0;i<8;i++){const p=rest[i],q=sample[indices[i]];score+=(p[0]*q[0]+p[1]*q[1])/(Math.hypot(p[0],p[1])*Math.hypot(q[0],q[1]))}
-  if(score>best){best=score;order=indices.map(index=>({index,reverse:dir===-1}))}
- }
- return order;
-}
+// Display-only sizing. The original Codrops animation is never rewritten.
 function isButtonSurface(node){
  if(!node)return false;
  if(node.matches('button,[role="button"],summary,.minimal-connect,.minimal-menu-trigger,.minimal-identity,input[type=checkbox],input[type=radio],select'))return true;
  const style=getComputedStyle(node);
  return parseFloat(style.borderTopWidth)>0||parseFloat(style.borderTopLeftRadius)>0||style.display==="inline-flex"||style.display==="flex";
 }
-
 class MagneticNoise {
  constructor(canvas,inner){
   this.canvas=canvas;this.innerCursor=inner;this.scope=new paper.PaperScope();
   this.clientX=this.clientY=-100;this.lastX=this.lastY=0;
   this.stuckX=this.stuckY=0;this.outerCursorSpeed=1;this.isStuck=false;this.fillOuterCursor=false;this.showCursor=false;
   this.media=matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none)");
-  this.ac=new AbortController();this.initCanvas();this.scope.view.pause();this.bind();
+  this.ac=new AbortController();this.initCanvas();this.fitOriginalDisplay();this.scope.view.pause();this.bind();
  }
   initCanvas() {
     const paper = this.scope;
@@ -84,56 +60,8 @@ class MagneticNoise {
 
     const noiseObjects = polygon.segments.map(() => new SimplexNoise());
     let bigCoordinates = [];
-    // The original polygon remains the sole animation source. The fitted
-    // outline is a second Paper.js path, projected from its actual motion.
-    const readSegment=s=>[s.point.x,s.point.y,s.handleIn.x,s.handleIn.y,s.handleOut.x,s.handleOut.y];
-    const writeSegment=(segment,v)=>{segment.point.set(v[0],v[1]);segment.handleIn.set(v[2],v[3]);segment.handleOut.set(v[4],v[5])};
-    const rest=polygon.segments.map(readSegment),restWidth=polygon.bounds.width;
-    const order=contourOrder(rest);
-    const fitted=polygon.clone();fitted.remove();
-    const fittedGroup=new paper.Group([fitted]);fittedGroup.applyMatrix=false;fittedGroup.visible=false;
-    let canonicalBase=null,lastContour=null,lastBox=null;
-    const magnitude=(v,j)=>Math.hypot(v[j],v[j+1]);
-    function projectButton(event){
-      const target=this.buttonTarget?.isConnected?this.buttonTarget:null;
-      const box=target?.getBoundingClientRect();
-      if(box&&box.width>0&&box.height>0){
-        const r=parseFloat(getComputedStyle(target).borderTopLeftRadius)||0;
-        lastContour=buttonContour(box.width,box.height,r);lastBox=box;
-      }
-      if(!lastContour||!lastBox){polygon.visible=true;fittedGroup.visible=false;return}
-      const base=canonicalBase||polygon.segments.map(readSegment);
-      const diameter=canonicalBase?shapeBounds.width:Math.max(restWidth,Math.min(shapeBounds.width,polygon.bounds.width));
-      const progress=Math.max(0,Math.min(1,(diameter-restWidth)/(shapeBounds.width-restWidth)));
-      if(!box&&progress<=.001){lastContour=null;lastBox=null;polygon.visible=true;fittedGroup.visible=false;return}
-      polygon.visible=false;fittedGroup.visible=true;
-      // Same actual original noise trajectory, projected into the real
-      // button dimensions. The 8px gap stays clear: max point offset is
-      // 7px even on a very wide button. Scale tangent deltas with their
-      // corresponding edge length to keep the long sides alive.
-      const pointGain=Math.min(1.75,Math.max(1,(Math.max(lastBox.width,lastBox.height)+16)/shapeBounds.width));
-      fitted.segments.forEach((segment,i)=>{
-        const {index,reverse}=order[i],q=lastContour[index];
-        const target=[q[0],q[1],reverse?q[4]:q[2],reverse?q[5]:q[3],reverse?q[2]:q[4],reverse?q[3]:q[5]];
-        const current=readSegment(polygon.segments[i]);
-        const geometry=rest[i].map((n,j)=>Util.lerp(n,target[j],progress));
-        if(canonicalBase){
-          const d=current.map((n,j)=>n-base[i][j]);
-          const inGain=Math.min(3.2,Math.max(pointGain,magnitude(target,2)/Math.max(1,magnitude(base[i],2))));
-          const outGain=Math.min(3.2,Math.max(pointGain,magnitude(target,4)/Math.max(1,magnitude(base[i],4))));
-          const gains=[pointGain,pointGain,inGain,inGain,outGain,outGain];
-          writeSegment(segment,geometry.map((n,j)=>n+d[j]*gains[j]));
-        }else writeSegment(segment,geometry);
-      });
-      // Use the original group translation, without a second easing.
-      fittedGroup.matrix.tx=this.lastX;fittedGroup.matrix.ty=this.lastY;
-      fitted.strokeColor=strokeColor;fitted.fillColor="transparent";
-    }
 
     paper.view.onFrame = event => {
-      const control=this.buttonTarget?.isConnected?this.buttonTarget:null;
-      const box=control?.getBoundingClientRect();
-      if(box){this.stuckX=box.left+box.width/2;this.stuckY=box.top+box.height/2}
       if (!this.isStuck) {
         // move circle around normally
         this.lastX = Util.lerp(this.lastX, this.clientX, this.outerCursorSpeed);
@@ -157,7 +85,6 @@ class MagneticNoise {
           });
           isNoisy = false;
           bigCoordinates = [];
-          canonicalBase=null;
         }
 
         // scale down the shape
@@ -171,7 +98,6 @@ class MagneticNoise {
 
         // first get coordinates of large circle
         if (bigCoordinates.length === 0) {
-          canonicalBase=polygon.segments.map(readSegment);
           polygon.segments.forEach((segment, i) => {
             bigCoordinates[i] = [segment.point.x, segment.point.y];
           });
@@ -202,10 +128,38 @@ class MagneticNoise {
       }
 
       polygon.smooth();
-      projectButton.call(this,event);
     };
   }
 
+ // Wrap the unchanged original animation in one parent transform. No
+ // second path, additional noise, replacement Bézier handles or time filter.
+ fitOriginalDisplay(){
+  const scope=this.scope,originalFrame=scope.view.onFrame;
+  const parent=new scope.Group([this.group]);parent.applyMatrix=false;
+  const polygon=this.group.children[0];
+  polygon.strokeScaling=false;
+  let fitX=1,fitY=1;
+  scope.view.onFrame=event=>{
+   parent.matrix.reset();
+   const target=this.buttonTarget?.isConnected?this.buttonTarget:null;
+   const box=target?.getBoundingClientRect();
+   if(box){
+    this.stuckX=Math.round(box.left+box.width/2);this.stuckY=Math.round(box.top+box.height/2);
+    // Preserve the original organic circle, with an enclosing oval for
+    // rectangular controls. A padded diagonal accounts for the corners.
+    fitX=Math.max(1,Math.SQRT2*(box.width+24)/75);
+    fitY=Math.max(1,Math.SQRT2*(box.height+24)/75);
+   }
+   originalFrame(event);
+   // Original growth and contraction drive the amount of geometric fit.
+   const amount=Math.max(0,Math.min(1,(polygon.bounds.width-30)/45));
+   if(!box&&amount===0){fitX=fitY=1}
+   if(amount>0&&(fitX!==1||fitY!==1)){
+    const center=this.group.position;
+    parent.scale(1+(fitX-1)*amount,1+(fitY-1)*amount,center);
+   }
+  };
+ }
  bind(){
   const opts={signal:this.ac.signal,capture:true,passive:true};
   const move=e=>{if(e.pointerType!=="mouse"||!this.media.matches||document.hidden){this.hide();return}this.clientX=e.clientX;this.clientY=e.clientY;this.update(e.target instanceof Element?e.target:null)};
