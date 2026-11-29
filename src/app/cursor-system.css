@@ -4,7 +4,7 @@
 .zm-noise-cursor{position:fixed;inset:0;z-index:2147483646;pointer-events:none!important;visibility:hidden;overflow:hidden}
 .zm-noise-cursor .circle-cursor{position:fixed;left:0;top:0;pointer-events:none!important}
 .zm-noise-cursor .circle-cursor--outer{width:100vw;height:100vh;z-index:2}
-.zm-noise-cursor .circle-cursor--inner{width:5px;height:5px;left:-2.5px;top:-2.5px;border-radius:50%;z-index:1;background:#263528;box-shadow:0 0 0 .8px #f3e9ca}
+.zm-noise-cursor .circle-cursor--inner{width:5px;height:5px;left:-2.5px;top:-2.5px;border-radius:50%;z-index:1;background:#ae8933}
 @media(hover:hover) and (pointer:fine){
  :root{--zm-cursor-default:auto;--zm-cursor-link:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-home:pointer;--zm-cursor-text:text}
  html,body{cursor:auto}

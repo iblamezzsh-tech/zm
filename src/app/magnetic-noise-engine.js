@@ -17,8 +17,8 @@ const ACTION='a[href],button:not(:disabled),summary,[role=button]:not([aria-disa
 class MagneticNoise {
  constructor(canvas,inner){
   this.canvas=canvas;this.innerCursor=inner;this.scope=new paper.PaperScope();
-  this.clientX=this.clientY=this.lastX=this.lastY=-100;
-  this.stuckX=this.stuckY=0;this.outerCursorSpeed=.2;this.isStuck=false;this.fillOuterCursor=false;this.showCursor=false;
+  this.clientX=this.clientY=-100;this.lastX=this.lastY=0;
+  this.stuckX=this.stuckY=0;this.outerCursorSpeed=1;this.isStuck=false;this.fillOuterCursor=false;this.showCursor=false;
   this.media=matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none)");
   this.ac=new AbortController();this.initCanvas();this.scope.view.pause();this.bind();
  }
@@ -31,7 +31,7 @@ class MagneticNoise {
     };
     paper.setup(canvas);
 
-    const strokeColor = "rgba(174, 137, 51, 0.88)";
+    const strokeColor = "rgba(174, 137, 51, 0.5)";
     const strokeWidth = 1;
     const segments = 8;
     const radius = 15;
@@ -116,7 +116,7 @@ class MagneticNoise {
         polygon.fillColor = strokeColor;
         polygon.strokeColor = "transparent";
       } else if (!this.fillOuterCursor && polygon.fillColor !== "transparent") {
-        polygon.strokeColor = "rgba(174, 137, 51, 0.88)";
+        polygon.strokeColor = "rgba(174, 137, 51, 0.5)";
         polygon.fillColor = "transparent";
       }
 
@@ -144,21 +144,21 @@ class MagneticNoise {
   if(!node||node.closest(NATIVE)||document.querySelector("dialog[open]")||this.clientX<0||this.clientY<0||this.clientX>=innerWidth||this.clientY>=innerHeight){this.hide();return}
   const action=node.closest(ACTION);
   // Original magnetic noisy-circle behavior for links and buttons throughout
-  // the site, with the original fast filled-hover state on header controls.
-  const filled=!!action?.closest(".site-header");
+  // the site, with the original fast filled-hover state on external/utility links.
+  const filled=!!action?.matches('a[href^="http://"],a[href^="https://"],a[href^="mailto:"]');
   this.isStuck=!!action&&!filled;
   if(this.isStuck){const b=action.getBoundingClientRect();this.stuckX=Math.round(b.left+b.width/2);this.stuckY=Math.round(b.top+b.height/2)}
   if(filled!==this.fillOuterCursor){
    this.outerCursorSpeed=filled?.8:.2;
    this.fillOuterCursor=filled;
-   gsap.to(this.innerCursor,{duration:.2,opacity:filled?0:1,overwrite:true});
+   gsap.to(this.innerCursor, 0.2, { opacity: filled ? 0 : 1 });
   }
   gsap.set(this.innerCursor,{x:this.clientX,y:this.clientY});
-  if(!this.showCursor){this.lastX=this.clientX;this.lastY=this.clientY;this.group.position=new this.scope.Point(this.lastX,this.lastY);this.showCursor=true;document.documentElement.dataset.zmNoise="active";this.scope.view.play()}
+  if(!this.showCursor){this.lastX=this.clientX;this.lastY=this.clientY;this.group.position=new this.scope.Point(this.lastX,this.lastY);this.outerCursorSpeed=1;clearTimeout(this.unveilTimer);this.unveilTimer=setTimeout(()=>{this.outerCursorSpeed=this.fillOuterCursor?.8:.2},100);this.showCursor=true;document.documentElement.dataset.zmNoise="active";this.scope.view.play()}
  }
  hide(){
   if(!this.showCursor)return;
-  this.showCursor=false;this.isStuck=false;this.fillOuterCursor=false;this.outerCursorSpeed=.2;
+  clearTimeout(this.unveilTimer);this.showCursor=false;this.isStuck=false;this.fillOuterCursor=false;this.outerCursorSpeed=1;
   delete document.documentElement.dataset.zmNoise;gsap.killTweensOf(this.innerCursor);gsap.set(this.innerCursor,{opacity:1});
   this.scope.view.pause();
  }
