@@ -171,7 +171,7 @@ export default function Portrait({refined=false}:{refined?:boolean}={}) {
       if(refined)sync();
     }
     function qualityChanged(){resize();sync()}
-    function refresh(){if(mobile){lastScroll=performance.now();return}if(visible)bounds=area!.getBoundingClientRect()}
+    function refresh(){if(mobile){lastScroll=performance.now();return}if(visible&&opening?.dataset.creditStage!=="true")bounds=area!.getBoundingClientRect()}
     function track(e:PointerEvent){
       if(getNodeMotionTier(area)==="lite"||getNodeMotionTier(area)==="reduced"||mobile||e.pointerType!=="mouse"&&pointer!==e.pointerId)return;
       lastInput=age;

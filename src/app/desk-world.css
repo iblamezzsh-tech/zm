@@ -42,3 +42,9 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
 @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track:is([data-desk-bridge=register],[data-desk-bridge=paper],[data-desk-bridge=desk]) #film-present :is(.zm-opening-portrait,.zm-opening-marquee,.ed-opening-sticky>.page-atmosphere){visibility:hidden!important}
 }
+
+/* Pause covered portrait work without altering the opening image. */
+@media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track:is([data-desk-bridge=register],[data-desk-bridge=paper],[data-desk-bridge=desk]) #film-present *{animation-play-state:paused!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track:is([data-desk-bridge=paper],[data-desk-bridge=desk]) #film-present{visibility:hidden!important;pointer-events:none!important}
+}

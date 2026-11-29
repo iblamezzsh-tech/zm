@@ -1,5 +1,7 @@
 // @ts-expect-error Three.js ships runtime ESM; this module exposes only the typed render/dispose contract.
 import * as T from "three";
+// Yield between expensive one-time asset stages, never during camera motion.
+const prepareSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 import {deskDesktopPose as deskWorldPose,deskTransitionPose} from "./desk-world-desktop-pose";
 import type {DeskWorldRenderer} from "./desk-world-engine";
 import {INK_ANCHORS} from "./desk-signature-registration";
@@ -21,6 +23,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const roomBox=new T.Mesh(new T.BoxGeometry(30,22,26),new T.MeshBasicMaterial({color:"#8b8880",side:T.BackSide}));roomBox.position.y=4;room.add(roomBox);
  function card(x:number,y:number,z:number,w:number,h:number,rgb:RGB){const a=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(...rgb),toneMapped:false}));a.position.set(x,y,z);a.lookAt(0,0,0);room.add(a)}
  card(-6,9,-5,8.2,10,[4.8,4.65,4.45]);card(-2,10,-9,5,8,[2.7,2.65,2.5]);card(6,4,-4,7,5,[.40,.43,.45]);card(0,-3,5,12,8,[.09,.085,.08]);
+ await prepareSlice();
  const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.022,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.54;room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
  const ambient=new T.HemisphereLight("#eee9e1","#514a44",.22);scene.add(ambient);
  const light=new T.DirectionalLight("#fff3e3",2.65);light.position.set(-8,12,-3.6);light.target.position.set(0,0,.4);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.3,far:30});light.shadow.normalBias=.006;light.shadow.bias=-.00012;light.shadow.radius=4;scene.add(light,light.target);
@@ -34,8 +37,11 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  function load(url:string,on:(t:any)=>void,ms=6000){pending.push(new Promise<void>(resolve=>{let done=false;const timer=setTimeout(()=>{done=true;resolve()},ms);loader.load(url,(t:any)=>{if(done||disposed){t.dispose();return}done=true;clearTimeout(timer);tex(t);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());on(t);resolve()},undefined,()=>{if(!done){done=true;clearTimeout(timer);resolve()}})}))}
  const wood=mat({color:"#766b61",roughness:.81,clearcoat:.035,clearcoatRoughness:.82,envMapIntensity:.3});
  load("/desk-assets/wood-material.webp",t=>{t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.repeat.set(1,.78);t.offset.set(0,.11);wood.map=t;wood.color.set("#ffffff");wood.needsUpdate=true});
+ await prepareSlice();
  const brush=tex(art(1024,512,c=>{noise(c,1024,512,[128,128,128],8);for(let y=0;y<512;y++){const g=128+Math.round(8*Math.sin(y*2.1)+4*Math.sin(y*.83));c.strokeStyle="rgba("+g+","+g+","+g+",.55)";c.beginPath();c.moveTo(0,y);c.lineTo(1024,y);c.stroke()}}));brush.colorSpace=T.NoColorSpace;
+ await prepareSlice();
  const fine=tex(art(1024,1024,c=>{noise(c,1024,1024,[128,128,128],25);c.strokeStyle="#a0a0a033";c.lineWidth=.8;for(let y=7;y<1024;y+=11)for(let x=0;x<1024;x+=19){c.beginPath();c.moveTo(x,y);c.lineTo(x+5,y+2*Math.sin(x+y));c.stroke()}}));fine.colorSpace=T.NoColorSpace;
+ await prepareSlice();
  const leatherGrain=tex(art(768,768,c=>{noise(c,768,768,[140,140,140],8);let seed=2389;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=-4;y<770;y+=7)for(let x=-4;x<770;x+=7){const X=x+rand()*5,Y=y+rand()*5;c.strokeStyle="rgba(70,70,70,.38)";c.lineWidth=.65;c.beginPath();c.ellipse(X,Y,2.7+rand()*1.4,1.3+rand()*1.6,rand()*3.1,0,Math.PI*1.8);c.stroke();c.strokeStyle="rgba(205,205,205,.22)";c.beginPath();c.ellipse(X-.5,Y-.6,2.4,1.2,rand()*2,0,Math.PI);c.stroke()}}));leatherGrain.colorSpace=T.NoColorSpace;
  const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.265,anisotropy:.56,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.0016,envMapIntensity:1.46});
  const metalEdge=mat({color:"#a2a5a4",metalness:.88,roughness:.22,envMapIntensity:1.36});
@@ -81,6 +87,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  top(planner,.48,.165,.552,mat({map:deli,metalness:.30,roughness:.46}),1.04,1.59).castShadow=false;
 
  const paper=group(-.88,2.31,.12);
+ await prepareSlice();
  const paperCanvas=document.createElement("canvas");paperCanvas.width=1536;paperCanvas.height=1080;const pc=paperCanvas.getContext("2d")!;noise(pc,1536,1080,[216,204,182],15,true);
  // Fine paper fibres and slight material-scale tonal variation; no painted lighting.
  let fibreSeed=72931;const fr=()=>{fibreSeed=(Math.imul(fibreSeed,1664525)+1013904223)>>>0;return fibreSeed/4294967296};for(let i=0;i<26000;i++){const x=fr()*1536,y=fr()*1080;pc.strokeStyle=i%2?"rgba(87,71,49,.065)":"rgba(255,250,234,.18)";pc.lineWidth=.6+fr()*.65;pc.beginPath();pc.moveTo(x,y);pc.lineTo(x+1.4+fr()*4,y+(fr()-.5)*4);pc.stroke()}
@@ -92,6 +99,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  // Black Berol broad marker, not the previous ballpoint.
  const marker=group(-2.92,4.28,-1.28);contact(marker,.44,3.6,.84,.03,.03);
  const rod=(r1:number,r2:number,len:number,z:number,m:any)=>{const o=mesh(new T.CylinderGeometry(r1,r2,len,48),m,0,.109,z,marker);o.rotation.x=Math.PI/2;return o};
+ await prepareSlice();
  const markerMat=mat({color:"#111312",roughness:.25,clearcoat:.58,clearcoatRoughness:.18,envMapIntensity:1.38});const label=tex(art(512,1024,c=>{c.fillStyle="#151716";c.fillRect(0,0,512,1024);c.save();c.translate(265,512);c.rotate(-Math.PI/2);c.textAlign="center";c.fillStyle="#c9c9c4";c.font="bold 65px Arial";c.fillText("Berol",0,-8);c.font="34px Arial";c.fillText("Colour Broad",0,38);c.restore()}));
  rod(.10,.10,2.22,0,mat({map:label,roughness:.25,clearcoat:.55,clearcoatRoughness:.19,envMapIntensity:1.38}));rod(.105,.105,.25,1.23,markerMat);rod(.10,.065,.22,-1.20,markerMat);rod(.055,.025,.16,-1.39,dark);
  // Three books, separate volumes, no duplicate yellow project card.
@@ -102,7 +110,19 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const front=mat({color:b.color,roughness:.85});const topArt=top(g,b.w-.05,b.d-.05,b.h+.07,front);topArt.rotation.z=Math.PI/2;topArt.scale.set(b.d/b.w,b.w/b.d,1);
  load("/api/desk-cover/"+b.id,t=>{front.map=t;front.color.set("#ffffff");front.needsUpdate=true});y+=b.h+.085}
  const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
- await Promise.all(pending);renderer.shadowMap.needsUpdate=true;
+ await Promise.all(pending);
+ // Static desk geometry, lighting and exact shadow map stay unchanged.
+ scene.updateMatrixWorld(true);scene.traverse((node:any)=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false});
+ scene.matrixWorldAutoUpdate=false;
+ // Upload full-resolution textures and compile the actual shaders before first use.
+ for(const texture of textures){renderer.initTexture(texture);await prepareSlice()}
+ await renderer.compileAsync(scene,camera);
+ renderer.shadowMap.needsUpdate=true;
+ // One in-flight frame maximum; sample the newest native-scroll coordinate.
+ const gl=renderer.getContext() as WebGL2RenderingContext;
+ let fence:WebGLSync|null=null;
+ const releaseFence=()=>{if(fence){gl.deleteSync(fence);fence=null}};
+ function gpuAvailable(){if(!fence)return true;const status=gl.clientWaitSync(fence,0,0);if(status===gl.TIMEOUT_EXPIRED)return false;releaseFence();return true}
  let lastW=0,lastH=0,lastLow=false;
- return {inkReady,projectInk(){paper.updateMatrixWorld(true);camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})},draw(p,w,h,low,journey){if(disposed)return;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};const map=journey&&!journey.ink?blankTex:paperTex;if(paperMesh.material.map!==map){paperMesh.material.map=map;paperMesh.material.needsUpdate=true}camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)},dispose(){disposed=true;signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
+ return {inkReady,projectInk(){camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})},draw(p,w,h,low,journey){if(disposed)return false;if(!gpuAvailable())return false;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};const map=journey&&!journey.ink?blankTex:paperTex;if(paperMesh.material.map!==map){paperMesh.material.map=map}camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
 }

@@ -190,8 +190,8 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    const activeKey=dominant&&dominant.visible>0?dominant.s.dataset.motionScene as SceneKey:null;
    setActiveMotionScene(activeKey);
    const near=new Set(bounds.filter(({r})=>r.bottom>=-h*.35&&r.top<=h*1.35).map(({s})=>s));
-   const eligible=(node:HTMLElement)=>{const owner=owners.get(node);return !phone||initializing||!owner||near.has(owner)||previousNear.has(owner)};
-   const activeBounds=phone&&!initializing?bounds.filter(({s})=>near.has(s)||previousNear.has(s)):bounds;
+   const eligible=(node:HTMLElement)=>{const owner=owners.get(node);return (!phone&&!journeyActive)||initializing||!owner||near.has(owner)||previousNear.has(owner)};
+   const activeBounds=(phone||journeyActive)&&!initializing?bounds.filter(({s})=>near.has(s)||previousNear.has(s)):bounds;
    const header=()=>{
     const projects=bounds.find(({s})=>s.id==="projects");
     const hideContact=w<900&&Boolean(projects&&projects.r.top<h*.65&&projects.r.bottom>0);
@@ -216,7 +216,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    for(const {s,r} of activeBounds){
     const pass=clamp((h-r.top)/(h+r.height));
     const unified=journeyActive;
-    const local=unified&&s.id==="film-present"?clamp(-journey!.getBoundingClientRect().top/Math.max(1,journey!.offsetHeight-h)/.20):clamp(-r.top/Math.max(1,r.height-(s.id==="film-present"?openingHeight:s.id==="film-future"&&mobileCinema&&futureWindow?futureHeightCache:h)));
+    const local=unified&&s.id==="film-present"?clamp(journeyProgress/.20):clamp(-r.top/Math.max(1,r.height-(s.id==="film-present"?openingHeight:s.id==="film-future"&&mobileCinema&&futureWindow?futureHeightCache:h)));
     const edge=clamp((h-r.top)/h);
     const enter=ease(.04,.53,edge);
     write(s,"--ed-pass",pass);write(s,"--ed-enter",enter);write(s,"--ed-travel",(pass-.5)*2);

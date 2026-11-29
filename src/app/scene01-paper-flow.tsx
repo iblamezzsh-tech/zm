@@ -100,10 +100,10 @@ export default function PaperFlow(){
    const k=1-Math.exp(-dt*7);x+=(tx-x)*k;y+=(ty-y)*k;a+=(ta-a)*k;
    if(now-lastDraw>=1000/(hadInk||dirty||a>.02?60:30)-1||!lastDraw){
     lastDraw=now;if(dirty)upload();
-    const b=plane!.getBoundingClientRect(),r=stage!.getBoundingClientRect();
-    gl!.uniform4f(planeUniform,(b.left-r.left)/Math.max(1,r.width),(b.top-r.top)/Math.max(1,r.height),b.width/Math.max(1,r.width),b.height/Math.max(1,r.height));
+    // Plane coordinates only affect an active density mask; idle contours need no layout reads.
+    if(hadInk){const b=plane!.getBoundingClientRect(),r=stage!.getBoundingClientRect();gl!.uniform4f(planeUniform,(b.left-r.left)/Math.max(1,r.width),(b.top-r.top)/Math.max(1,r.height),b.width/Math.max(1,r.width),b.height/Math.max(1,r.height))}else gl!.uniform4f(planeUniform,0,0,1,1);
     gl!.uniform1f(time,t);gl!.uniform2f(eye,x,y);gl!.uniform1f(active,a);gl!.drawArrays(gl!.TRIANGLES,0,3);
-    canvas!.dataset.ready="true";canvas!.dataset.ink=String(hadInk);
+    if(canvas!.dataset.ready!=="true")canvas!.dataset.ready="true";const inkState=String(hadInk);if(canvas!.dataset.ink!==inkState)canvas!.dataset.ink=inkState;
    }raf=requestAnimationFrame(tick)
   }
   function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=0;lastDraw=0;ta=a=0;dirty=true;delete canvas!.dataset.ready;delete canvas!.dataset.ink}
