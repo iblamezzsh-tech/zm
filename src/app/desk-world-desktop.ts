@@ -1,0 +1,102 @@
+// @ts-expect-error Three.js ships runtime ESM; this module exposes only the typed render/dispose contract.
+import * as T from "three";
+import {deskDesktopPose as deskWorldPose} from "./desk-world-desktop-pose";
+type RGB=[number,number,number];
+function art(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");paint(ctx);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+function noise(ctx:CanvasRenderingContext2D,w:number,h:number,color:RGB,amount=12,grain=false){const d=ctx.createImageData(w,h);let seed=8213;for(let y=0;y<h;y++)for(let x=0;x<w;x++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=(seed/4294967296-.5)*amount+(grain?Math.sin(x*1.8+Math.sin(y*.2)*2)*2:0);const i=(y*w+x)*4;for(let j=0;j<3;j++)d.data[i+j]=color[j]+n;d.data[i+3]=255}ctx.putImageData(d,0,0)}
+function rounded(w:number,d:number,r:number,h:number){
+ const b=Math.min(.035,h*.40),s=new T.Shape(),x=-w/2+b,y=-d/2+b,W=w-b*2,D=d-b*2,R=Math.min(r,W/2,D/2);
+ s.moveTo(x+R,y);s.lineTo(x+W-R,y);s.quadraticCurveTo(x+W,y,x+W,y+R);s.lineTo(x+W,y+D-R);s.quadraticCurveTo(x+W,y+D,x+W-R,y+D);s.lineTo(x+R,y+D);s.quadraticCurveTo(x,y+D,x,y+D-R);s.lineTo(x,y+R);s.quadraticCurveTo(x,y,x+R,y);
+ const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,h-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:4,steps:1,curveSegments:12});g.rotateX(-Math.PI/2);g.translate(0,b,0);g.computeVertexNormals();
+ const pos=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
+ for(let i=0;i<pos.count;i++){if(Math.abs(n.getY(i))>.66)uv.setXY(i,pos.getX(i)/w+.5,.5-pos.getZ(i)/d);else uv.setXY(i,Math.abs(n.getX(i))>.7?pos.getZ(i)/d+.5:pos.getX(i)/w+.5,pos.getY(i)/h)}uv.needsUpdate=true;return g
+}
+export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>void):Promise<{draw:(p:number,w:number,h:number,low:boolean)=>void;dispose:()=>void}>{
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+ const scene=new T.Scene();scene.background=new T.Color("#665c52");const camera=new T.PerspectiveCamera(44,1,.1,150);
+ // A static neutral interior with broad, indirect window reflection.
+ const room=new T.Scene();room.background=new T.Color("#b0a99e");
+ const roomBox=new T.Mesh(new T.BoxGeometry(30,22,26),new T.MeshBasicMaterial({color:"#b0aaa0",side:T.BackSide}));roomBox.position.y=4;room.add(roomBox);
+ function card(x:number,y:number,z:number,w:number,h:number,rgb:RGB){const a=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(...rgb),toneMapped:false}));a.position.set(x,y,z);a.lookAt(0,0,0);room.add(a)}
+ card(-7,8,2,7.4,8,[5.3,5.1,4.85]);card(6,4,-4,7,5,[.55,.56,.57]);card(0,8,-9,9,4,[.72,.70,.66]);card(0,-3,5,12,8,[.13,.12,.11]);
+ const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.055,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.68;room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
+ const ambient=new T.HemisphereLight("#eee9e1","#655e54",.38);scene.add(ambient);
+ const light=new T.DirectionalLight("#fff2df",2.35);light.position.set(-7,11,3.2);light.target.position.set(0,0,.4);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.3,far:30});light.shadow.normalBias=.013;light.shadow.bias=-.00018;light.shadow.radius=3;scene.add(light,light.target);
+ const fill=new T.DirectionalLight("#dfe2e5",.43);fill.position.set(6,5,-5);scene.add(fill);
+
+ const textures:any[]=[];const materials:any[]=[];const geometries:any[]=[];let disposed=false;
+ const mat=(o:any)=>{const m=new T.MeshPhysicalMaterial(o);materials.push(m);return m};
+ const tex=(t:any)=>{textures.push(t);return t};
+ const loader=new T.TextureLoader();
+ const pending:Promise<unknown>[]=[];
+ function load(url:string,on:(t:any)=>void,ms=6000){pending.push(new Promise<void>(resolve=>{let done=false;const timer=setTimeout(()=>{done=true;resolve()},ms);loader.load(url,(t:any)=>{if(done||disposed){t.dispose();return}done=true;clearTimeout(timer);tex(t);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());on(t);resolve()},undefined,()=>{if(!done){done=true;clearTimeout(timer);resolve()}})}))}
+ const wood=mat({color:"#7d7369",roughness:.82,clearcoat:.04,clearcoatRoughness:.85,envMapIntensity:.4});
+ load("/desk-assets/wood-desktop.webp",t=>{t.wrapS=t.wrapT=T.ClampToEdgeWrapping;wood.map=t;wood.color.set("#ffffff");wood.bumpMap=t;wood.bumpScale=.025;wood.needsUpdate=true});
+ const brush=tex(art(1024,512,c=>{noise(c,1024,512,[128,128,128],8);for(let y=0;y<512;y++){const g=128+Math.round(8*Math.sin(y*2.1)+4*Math.sin(y*.83));c.strokeStyle="rgba("+g+","+g+","+g+",.55)";c.beginPath();c.moveTo(0,y);c.lineTo(1024,y);c.stroke()}}));brush.colorSpace=T.NoColorSpace;
+ const fine=tex(art(1024,1024,c=>{noise(c,1024,1024,[128,128,128],25);c.strokeStyle="#a0a0a033";c.lineWidth=.8;for(let y=7;y<1024;y+=11)for(let x=0;x<1024;x+=19){c.beginPath();c.moveTo(x,y);c.lineTo(x+5,y+2*Math.sin(x+y));c.stroke()}}));fine.colorSpace=T.NoColorSpace;
+ const leatherGrain=tex(art(768,768,c=>{noise(c,768,768,[140,140,140],8);let seed=2389;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=-4;y<770;y+=7)for(let x=-4;x<770;x+=7){const X=x+rand()*5,Y=y+rand()*5;c.strokeStyle="rgba(70,70,70,.38)";c.lineWidth=.65;c.beginPath();c.ellipse(X,Y,2.7+rand()*1.4,1.3+rand()*1.6,rand()*3.1,0,Math.PI*1.8);c.stroke();c.strokeStyle="rgba(205,205,205,.22)";c.beginPath();c.ellipse(X-.5,Y-.6,2.4,1.2,rand()*2,0,Math.PI);c.stroke()}}));leatherGrain.colorSpace=T.NoColorSpace;
+ const metal=mat({color:"#b9bdbe",metalness:.91,roughness:.36,anisotropy:.42,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.003,envMapIntensity:1.25});
+ const metalEdge=mat({color:"#9da2a4",metalness:.85,roughness:.29,envMapIntensity:1.25});
+ const dark=mat({color:"#242725",roughness:.68});
+ const leather=mat({color:"#242826",roughness:.69,clearcoat:.07,clearcoatRoughness:.8,bumpMap:leatherGrain,bumpScale:.018,envMapIntensity:.6});
+ const edges=tex(art(768,192,c=>{noise(c,768,192,[195,180,153],12);for(let y=2;y<192;y+=3){c.fillStyle="rgba(78,64,51,.20)";c.fillRect(0,y,768,.65)}}));
+ const pages=mat({map:edges,roughness:.94,bumpMap:fine,bumpScale:.004});
+
+ function mesh(g:any,m:any,x:number,y:number,z:number,parent:any=scene){geometries.push(g);const a=new T.Mesh(g,m);a.position.set(x,y,z);a.castShadow=true;a.receiveShadow=true;parent.add(a);return a}
+ function group(x:number,z:number,angle:number){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);return g}
+ function slab(g:any,w:number,d:number,h:number,y:number,m:any,r=.05){return mesh(rounded(w,d,r,h),m,0,y,0,g)}
+ function top(g:any,w:number,d:number,y:number,m:any,x=0,z=0){const a=mesh(new T.PlaneGeometry(w,d),m,x,y,z,g);a.rotation.x=-Math.PI/2;return a}
+ // Real tabletop thickness and unobtrusive room surfaces outside the close shot.
+ const edge=mat({color:"#665c52",roughness:.84});
+ const desk=mesh(new T.BoxGeometry(20.8,.42,10.9),edge,0,-.23,.2);desk.castShadow=false;
+ const tabletop=top(scene,20.8,10.9,-.018,wood,0,.2);tabletop.castShadow=false;
+ const floor=mesh(new T.PlaneGeometry(45,45),mat({color:"#827c73",roughness:.98}),0,-4,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;
+ const back=mesh(new T.BoxGeometry(33,15,.12),mat({color:"#ada89e",roughness:1}),0,3,-6.2);back.castShadow=false;
+ // Fixed soft contact occlusion supplements geometry-based directional shadows.
+ const contactMap=tex(art(256,256,c=>{const g=c.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(28,23,18,.48)");g.addColorStop(.62,"rgba(28,23,18,.28)");g.addColorStop(1,"rgba(28,23,18,0)");c.fillStyle=g;c.fillRect(0,0,256,256)}));
+ function contact(g:any,w:number,d:number,opacity:number,x=.08,z=.04){const m=new T.MeshBasicMaterial({map:contactMap,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});materials.push(m);const a=top(g,w,d,.001,m,x,z);a.castShadow=false;a.receiveShadow=false;a.renderOrder=1}
+ const laptop=group(-2.48,-1.60,.115);contact(laptop,6.75,4.45,.8);
+ slab(laptop,6.05,3.82,.115,.024,metalEdge,.13);slab(laptop,6.025,3.785,.039,.14,dark,.12);slab(laptop,6.05,3.82,.128,.179,metal,.13);
+ const logo=tex(art(256,256,c=>{c.fillStyle="#858b8d";c.beginPath();c.arc(128,128,110,0,Math.PI*2);c.fill();c.save();c.translate(128,128);c.transform(1,0,-.18,1,0,0);c.font="bold 142px Arial";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#d9dcdb";c.fillText("hp",0,8);c.restore()}));
+ const hp=top(laptop,1.10,1.10,.309,mat({map:logo,transparent:true,metalness:.85,roughness:.28,envMapIntensity:1.15}),0,0);hp.castShadow=false;
+ const stickerMat=mat({color:"#f4f1e9",roughness:.92,metalness:0,envMapIntensity:.3});
+ const sticker=top(laptop,1.68,.60,.3095,stickerMat,1.95,-1.37);sticker.castShadow=false;
+ load("/desk-assets/penn-desktop.webp",t=>{stickerMat.map=t;stickerMat.needsUpdate=true});
+ const planner=group(3.32,.82,.065);contact(planner,3.65,4.75,.78);
+ slab(planner,3.08,3.95,.083,.026,leather,.11);slab(planner,2.84,3.73,.31,.109,pages,.065);slab(planner,3.08,3.95,.105,.419,leather,.11);
+ mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
+ const cover=tex(art(768,960,c=>{c.strokeStyle="#8c8b7f";c.lineWidth=1.6;c.setLineDash([6,5]);c.beginPath();c.roundRect(15,15,738,930,23);c.stroke()}));
+ const stitch=top(planner,3.0,3.87,.526,mat({map:cover,transparent:true,depthWrite:false,roughness:.94}));stitch.castShadow=false;
+ const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#30332e",roughness:.62,bumpMap:leatherGrain,bumpScale:.014,clearcoat:.09});
+ slab(strap,1.48,.49,.075,0,strapMat,.23);
+ const strapStitches=tex(art(512,192,c=>{c.strokeStyle="#8f8b7e";c.setLineDash([5,4]);c.lineWidth=1.4;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
+ // The loop has two legs and a raised bridge, rather than a solid black rectangle.
+ for(const z of [-.278,.278])mesh(new T.BoxGeometry(.17,.13,.085),leather,1.28,.60,z,planner);
+ mesh(rounded(.17,.64,.045,.065),leather,1.28,.685,0,planner);
+ const deli=tex(art(256,96,c=>{c.fillStyle="#b9bab1";c.fillRect(0,0,256,96);c.fillStyle="#30332e";c.font="bold 60px Arial";c.textAlign="center";c.textBaseline="middle";c.fillText("deli",128,48)}));
+ mesh(rounded(.51,.19,.045,.025),metalEdge,1.04,.526,1.59,planner);
+ top(planner,.48,.165,.552,mat({map:deli,metalness:.30,roughness:.46}),1.04,1.59).castShadow=false;
+
+ const paper=group(-.88,2.31,.12);
+ const paperCanvas=document.createElement("canvas");paperCanvas.width=1536;paperCanvas.height=1080;const pc=paperCanvas.getContext("2d")!;noise(pc,1536,1080,[224,213,192],13,true);
+ const paperTex=tex(new T.CanvasTexture(paperCanvas));paperTex.colorSpace=T.SRGBColorSpace;paperTex.anisotropy=8;
+ const pgeo=new T.PlaneGeometry(4.58,3.28,64,46);pgeo.rotateX(-Math.PI/2);const pos=pgeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,.008+.26*Math.pow(Math.max(0,(x-.35)/1.94),2.2)*Math.pow(Math.max(0,(z+.35)/1.99),1.85))}pgeo.computeVertexNormals();
+ mesh(pgeo,mat({map:paperTex,bumpMap:fine,bumpScale:.006,roughness:.94,envMapIntensity:.23,side:T.DoubleSide}),0,.009,0,paper);
+ const signature=new Image();pending.push(new Promise<void>(resolve=>{const timer=setTimeout(()=>{signature.onload=null;resolve()},5000);signature.onload=()=>{clearTimeout(timer);if(!disposed){pc.drawImage(signature,154,300,1228,411);paperTex.needsUpdate=true}resolve()};signature.onerror=()=>{clearTimeout(timer);resolve()};signature.src="/brand/signature.svg"}));
+ // Black Berol broad marker, not the previous ballpoint.
+ const marker=group(-2.92,4.28,-1.28);contact(marker,.44,3.6,.84,.03,.03);
+ const rod=(r1:number,r2:number,len:number,z:number,m:any)=>{const o=mesh(new T.CylinderGeometry(r1,r2,len,48),m,0,.109,z,marker);o.rotation.x=Math.PI/2;return o};
+ const markerMat=mat({color:"#121414",roughness:.27,clearcoat:.48,clearcoatRoughness:.24,envMapIntensity:1.25});const label=tex(art(512,1024,c=>{c.fillStyle="#161918";c.fillRect(0,0,512,1024);c.save();c.translate(265,512);c.rotate(-Math.PI/2);c.textAlign="center";c.fillStyle="#c9c9c4";c.font="bold 65px Arial";c.fillText("Berol",0,-8);c.font="34px Arial";c.fillText("Colour Broad",0,38);c.restore()}));
+ rod(.10,.10,2.22,0,mat({map:label,roughness:.29,clearcoat:.4,clearcoatRoughness:.24,envMapIntensity:1.24}));rod(.105,.105,.25,1.23,markerMat);rod(.10,.065,.22,-1.20,markerMat);rod(.055,.025,.16,-1.39,dark);
+ // Three books, separate volumes, no duplicate yellow project card.
+ const stack=group(3.72,-2.70,-.03);contact(stack,3.5,2.6,.77);
+ const books=[{title:"The Psychology of Money",author:"Morgan Housel",w:2.8,d:1.91,h:.35,color:"#e1d9c6",ink:"#314a3d",id:"housel"},{title:"Origin",author:"Dan Brown",w:2.7,d:1.82,h:.49,color:"#35332e",ink:"#ece3cf",id:"brown"},{title:"Escape from Freedom",author:"Erich Fromm",w:2.62,d:1.77,h:.36,color:"#ded5c3",ink:"#302d27",id:"fromm"}];let y=.015;
+ for(const b of books){const g=new T.Group();g.position.y=y;stack.add(g);const binding=mat({color:b.color,roughness:.8});slab(g,b.w,b.d,.045,0,binding,.025);slab(g,b.w-.09,b.d-.08,b.h-.075,.05,pages,.025);slab(g,b.w,b.d,.045,b.h,binding,.025);
+ const spine=tex(art(1024,160,c=>{c.fillStyle=b.color;c.fillRect(0,0,1024,160);c.fillStyle=b.ink;c.font="58px Georgia";c.fillText(b.title,36,97);c.font="27px Georgia";c.textAlign="right";c.fillText(b.author,990,144)}));mesh(new T.PlaneGeometry(b.w-.02,b.h),mat({map:spine,roughness:.85}),0,b.h/2+.03,b.d/2+.025,g);
+ const front=mat({color:b.color,roughness:.85});const topArt=top(g,b.w-.05,b.d-.05,b.h+.07,front);topArt.rotation.z=Math.PI/2;topArt.scale.set(b.d/b.w,b.w/b.d,1);
+ load("/api/desk-cover/"+b.id,t=>{front.map=t;front.color.set("#ffffff");front.needsUpdate=true});y+=b.h+.085}
+ const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
+ await Promise.all(pending);renderer.shadowMap.needsUpdate=true;
+ let lastW=0,lastH=0,lastLow=false;
+ return {draw(p,w,h,low){if(disposed)return;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=deskWorldPose(p,w/h);camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(0,1,0);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)},dispose(){disposed=true;signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
+}
