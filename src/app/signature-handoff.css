@@ -1,0 +1,8 @@
+/* ZM 2.0 — signature match cut. No new visible element at either endpoint. */
+.zm-signature-handoff{display:none;position:fixed;top:0;left:0;z-index:18;pointer-events:none;transform-origin:center;contain:layout style;isolation:isolate}
+.zm-signature-handoff[data-active=true]{display:block}
+.zm-signature-handoff .signature{display:block;width:100%;height:100%;max-height:none;transform:none!important;opacity:1!important}
+.zm-signature-handoff .pen{stroke-dasharray:none!important;stroke-dashoffset:0!important;animation:none!important;transition:none!important}
+main.zm-phase0-home .editorial-flow[data-signature-handoff=active] #film-present .ed-opening-signature,
+main.zm-phase0-home .editorial-flow[data-signature-handoff=active] #next-chapter .finale-signature{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){.zm-signature-handoff[data-active=true]{display:none!important}main.zm-phase0-home .editorial-flow[data-signature-handoff=active] :is(.ed-opening-signature,.finale-signature){visibility:visible!important}}

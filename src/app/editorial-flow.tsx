@@ -7,6 +7,9 @@ import {readingEmphasis} from "./reading-emphasis";
 import {sheetFlight} from "./sheet-flight";
 import {QuestionSheetPreview} from "./question-sheet";
 import {signatureQuestionScore} from "./signature-question-score";
+import Signature from "./signature";
+import {signatureHandoff} from "./signature-handoff";
+import "./signature-handoff.css";
 import type {SceneKey} from "./scene-motion-policy";
 const clamp=(x:number)=>Math.min(1,Math.max(0,x));
 const ease=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
@@ -41,6 +44,41 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
   const finalePages=el.querySelector<HTMLElement>(".finale-socials");
   const finaleSignature=el.querySelector<HTMLElement>(".finale-signature");
   const finaleCta=el.querySelector<HTMLElement>(".finale-cta");
+  const handoff=el.querySelector<HTMLElement>(".zm-signature-handoff");
+  const sourceSignature=el.querySelector<HTMLElement>(".ed-opening-signature");
+  const openingScene=scenes.find(scene=>scene.id==="film-present");
+  const closingScene=scenes.find(scene=>scene.id==="next-chapter");
+  function hideHandoff(){
+   if(!handoff)return;
+   handoff.removeAttribute("data-active");
+   el!.removeAttribute("data-signature-handoff");
+  }
+  function paintHandoff(h:number,w:number){
+   if(!phase0||!handoff||!sourceSignature||!openingWindow||!openingScene||!closingScene||!finaleSignature)return;
+   if(!enabled||!desktop.matches||getNodeMotionTier(openingScene)!=="cinematic"||document.hidden||document.querySelector("dialog[open]")){hideHandoff();return}
+   const ending=closingScene.getBoundingClientRect();
+   const progress=(h-ending.top)/h;
+   if(progress<=0||progress>=1){hideHandoff();return}
+   const source=sourceSignature.getBoundingClientRect(),sticky=openingWindow.getBoundingClientRect(),target=finaleSignature.getBoundingClientRect();
+   const sw=sourceSignature.offsetWidth,sh=sourceSignature.offsetHeight,tw=finaleSignature.offsetWidth,th=finaleSignature.offsetHeight;
+   if(!sw||!sh||!tw||!th){hideHandoff();return}
+   const geometry=signatureHandoff(
+    {x:source.left+source.width/2,y:source.top+source.height/2-sticky.top,width:sw,height:sh},
+    {x:target.left+target.width/2,y:target.top+target.height/2,width:tw,height:th},
+    progress
+   );
+   // One visible signature throughout the match cut. Source and destination
+   // stay in layout, allowing exact measurement even while hidden.
+   handoff.style.width=geometry.width.toFixed(3)+"px";
+   handoff.style.height=geometry.height.toFixed(3)+"px";
+   handoff.style.transform="translate3d("+geometry.x.toFixed(3)+"px,"+geometry.y.toFixed(3)+"px,0) translate(-50%,-50%) rotate(-7deg)";
+   const targetOpacity=Number(getComputedStyle(finaleSignature).opacity);
+   handoff.style.opacity=String(1+(targetOpacity-1)*geometry.mix);
+   const from=getComputedStyle(sourceSignature.querySelector("svg")??sourceSignature).color;
+   const to=getComputedStyle(finaleSignature.querySelector("svg")??finaleSignature).color;
+   handoff.style.color="color-mix(in srgb,"+from+" "+((1-geometry.mix)*100).toFixed(2)+"%,"+to+")";
+   handoff.dataset.active="true";el!.dataset.signatureHandoff="active";
+  }
   const collage=el.querySelector<HTMLElement>(".ed-collage"),rail=el.querySelector<HTMLElement>(".ed-collage-grid");
   const collageWindow=el.querySelector<HTMLElement>(".ed-collage-sticky");
   const threadSource=el.querySelector<HTMLElement>(".zm-question-source");
@@ -153,7 +191,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
     if(headerContact&&headerContact.inert!==hideContact){if(hideContact&&document.activeElement===headerContact)headerMenu?.focus({preventScroll:true});headerContact.inert=hideContact;}
     main!.classList.toggle("zm-v115-projects-active",hideContact);
     main!.classList.toggle("ed-dark-header",dark);main!.classList.toggle("film-at-finale",finale);main!.classList.toggle("zm-v114-question-active",at?.s.id==="exhibit-overthink"||finale===true)};
-   if(!enabled){header();paintThread(h,w);return}
+   if(!enabled){header();paintThread(h,w);hideHandoff();return}
    // All geometry reads precede style writes. Horizontal reveals are projected
    // into the new rail position, not one frame behind the artwork.
    const revealBounds=reveals.filter(node=>eligible(node)&&!(getNodeMotionTier(node)==="lite"&&node.matches(".ed-document-image,.ed-archive-item"))).map(node=>({node,r:node.getBoundingClientRect()}));
@@ -320,7 +358,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
     const outside=r.bottom<0||r.top>h||(railActive()&&horizontal&&(right<0||left>w));
     paced(node,"--kt-progress",p,mobileType?(compact?560:1050):(compact?780:1280),outside);
    }
-   paintThread(h,w);
+   paintThread(h,w);paintHandoff(h,w);
    initializing=false;previousNear=near;
    railX=nextRailX;
   }
@@ -351,7 +389,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
   document.addEventListener("zm-boot-prepare",resize);
   mode();document.fonts.ready.then(()=>{if(alive)resize()});
   document.dispatchEvent(new CustomEvent("zm-film-ready",{detail:{ok:true}}));
-  return()=>{alive=false;stopPacing();for(const list of channels.values())for(const c of list.values())c.node.style.removeProperty(c.key);channels.clear();unsub();ro.disconnect();window.removeEventListener("resize",resize);reduced.removeEventListener("change",mode);desktop.removeEventListener("change",mode);mobile.removeEventListener("change",mode);window.removeEventListener("zm-film-mode",change);window.removeEventListener(motionQualityEvent,preferenceQuality);window.removeEventListener(sceneQualityEvent,quality);setActiveMotionScene(null);el.removeEventListener("focusin",focus);document.removeEventListener("zm-boot-prepare",resize);if(headerContact)headerContact.inert=false;main.classList.remove("ed-dark-header","film-at-finale","zm-v114-question-active","zm-v115-projects-active");delete el.dataset.edMotion;delete el.dataset.edCinema;delete el.dataset.edMobileCinema;el.removeAttribute("data-sheet-flight");el.style.removeProperty("--sheet-arrival")};
+  return()=>{alive=false;hideHandoff();stopPacing();for(const list of channels.values())for(const c of list.values())c.node.style.removeProperty(c.key);channels.clear();unsub();ro.disconnect();window.removeEventListener("resize",resize);reduced.removeEventListener("change",mode);desktop.removeEventListener("change",mode);mobile.removeEventListener("change",mode);window.removeEventListener("zm-film-mode",change);window.removeEventListener(motionQualityEvent,preferenceQuality);window.removeEventListener(sceneQualityEvent,quality);setActiveMotionScene(null);el.removeEventListener("focusin",focus);document.removeEventListener("zm-boot-prepare",resize);if(headerContact)headerContact.inert=false;main.classList.remove("ed-dark-header","film-at-finale","zm-v114-question-active","zm-v115-projects-active");delete el.dataset.edMotion;delete el.dataset.edCinema;delete el.dataset.edMobileCinema;el.removeAttribute("data-sheet-flight");el.style.removeProperty("--sheet-arrival")};
  },[phase0]);
- return <div ref={root} className="editorial-flow" id="main-content" tabIndex={-1}>{children}{!phase0&&<div className="zm-sheet-flight" data-active="false" aria-hidden="true" inert><QuestionSheetPreview/></div>}</div>
+ return <div ref={root} className="editorial-flow" id="main-content" tabIndex={-1}>{children}{phase0&&<div className="zm-signature-handoff" aria-hidden="true"><Signature/></div>}{!phase0&&<div className="zm-sheet-flight" data-active="false" aria-hidden="true" inert><QuestionSheetPreview/></div>}</div>
 }
