@@ -57,7 +57,9 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    if(!phase0||!handoff||!sourceSignature||!openingWindow||!openingScene||!closingScene||!finaleSignature)return;
    if(!enabled||!desktop.matches||getNodeMotionTier(openingScene)!=="cinematic"||document.hidden||document.querySelector("dialog[open]")){hideHandoff();return}
    const ending=closingScene.getBoundingClientRect();
-   const progress=(h-ending.top)/h;
+   // A shorter finale can end at the document's last scroll pixel.
+   const travel=Math.min(h,Math.max(1,document.documentElement.scrollHeight-(window.scrollY+ending.top)));
+   const progress=(h-ending.top)/travel;
    if(progress<=0||progress>=1){hideHandoff();return}
    const source=sourceSignature.getBoundingClientRect(),sticky=openingWindow.getBoundingClientRect(),target=finaleSignature.getBoundingClientRect();
    const sw=sourceSignature.offsetWidth,sh=sourceSignature.offsetHeight,tw=finaleSignature.offsetWidth,th=finaleSignature.offsetHeight;
