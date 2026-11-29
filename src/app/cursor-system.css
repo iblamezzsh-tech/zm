@@ -1,23 +1,20 @@
-/* Liquid Morph / Global ZM cursor. The gold pin never leaves the true
-   click point. Only the surrounding ink surface deforms. */
-.zm-liquid-cursor{display:none;position:fixed;inset:0 auto auto 0;width:64px;height:64px;margin:-32px 0 0 -32px;z-index:2147483647;pointer-events:none!important;user-select:none;contain:layout style;transform:translate3d(-100px,-100px,0)}
-.zm-liquid-cursor svg{display:block;width:100%;height:100%;overflow:visible}
-.zm-liquid-cursor .zm-liquid-surface{fill:#25372a;stroke:#f5f0df;stroke-width:1.1;stroke-linejoin:round}
-.zm-liquid-cursor .zm-liquid-glint{fill:#e3bd53;stroke:#27372a;stroke-width:.55}
+/* Original Codrops Demo 4 cursor: Stefan Kaltenegger, 2019.
+   https://github.com/skaltenegger/customcursor
+   Adapted to ZM global layout and palette. */
+.zm-noise-cursor{position:fixed;inset:0;z-index:2147483646;pointer-events:none!important;visibility:hidden;overflow:hidden}
+.zm-noise-cursor .circle-cursor{position:fixed;left:0;top:0;pointer-events:none!important}
+.zm-noise-cursor .circle-cursor--outer{width:100vw;height:100vh;z-index:2}
+.zm-noise-cursor .circle-cursor--inner{width:5px;height:5px;left:-2.5px;top:-2.5px;border-radius:50%;z-index:1;background:#263528;box-shadow:0 0 0 .8px #f3e9ca}
 @media(hover:hover) and (pointer:fine){
- :root{--zm-cursor-default:url("/cursors/liquid-morph/rest.svg") 12 12,auto;--zm-cursor-link:url("/cursors/liquid-morph/rest.svg") 12 12,pointer;--zm-cursor-home:var(--zm-cursor-link);--zm-cursor-alt:var(--zm-cursor-link);--zm-cursor-mail:var(--zm-cursor-link);--zm-cursor-text:text}
- html,body{cursor:var(--zm-cursor-default)}
- :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]){cursor:var(--zm-cursor-link)!important}
- :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true])) *{cursor:inherit!important}
+ :root{--zm-cursor-default:auto;--zm-cursor-link:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-home:pointer;--zm-cursor-text:text}
+ html,body{cursor:auto}
+ :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]){cursor:pointer}
  :is(input:not([type]),input[type=text],input[type=email],input[type=search],input[type=password],input[type=url],input[type=tel],input[type=number],textarea,[contenteditable]:not([contenteditable=false])){cursor:text!important}
  :is(button:disabled,input:disabled,[aria-disabled=true]){cursor:not-allowed!important}
  input[type=range]{cursor:ew-resize!important}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none){
- html[data-zm-liquid=active] .zm-liquid-cursor{display:block}
- html[data-zm-liquid=active],html[data-zm-liquid=active] body,html[data-zm-liquid=active] body :is(*,#zm-liquid-priority):not(#zm-liquid-unused){cursor:none!important}
+ html[data-zm-noise=active] .zm-noise-cursor{visibility:visible}
+ html[data-zm-noise=active],html[data-zm-noise=active] body,html[data-zm-noise=active] body :is(*,#zm-noise-priority):not(#zm-noise-unused){cursor:none!important}
 }
-@media(forced-colors:active),(prefers-reduced-motion:reduce){
- .zm-liquid-cursor{display:none!important}
- :root{--zm-cursor-default:auto;--zm-cursor-link:pointer;--zm-cursor-home:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-text:text}
-}
+@media(forced-colors:active),(prefers-reduced-motion:reduce){.zm-noise-cursor{display:none!important}}

@@ -25,7 +25,7 @@ import "./studio59.css";
 import "./studio61.css";
 import "./button-motion.css";
 import "./cursor-system.css";
-import LiquidMorphCursor from "./liquid-morph-cursor";
+import MagneticNoiseCursor from "./magnetic-noise-cursor";
 import "./interior-colors.css";
 import "./page-atmosphere.css";
 import "./typography-v73.css";
@@ -58,7 +58,7 @@ export default function Layout({
         <SiteMotion />
         <FlowMotion />
         <RouteSignature />
-        <LiquidMorphCursor />
+        <MagneticNoiseCursor />
       </body>
     </html>
   );

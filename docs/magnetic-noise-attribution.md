@@ -1,0 +1,3 @@
+# Magnetic Noise cursor
+
+Integrated from Stefan Kaltenegger's [Codrops Custom Cursor Effects, Demo 4](https://tympanus.net/Tutorials/CustomCursors/index4.html), original source [skaltenegger/customcursor](https://github.com/skaltenegger/customcursor), upstream blob ecb2b786729438abd53f95ad04d39ee6105a74ba. Copyright 2019 Codrops. Original demo4.js identifies MIT license; upstream README permits integrated use in personal/commercial projects and restricts as-is redistribution. Original motion constants and shape algorithm retained. Adapted global event delegation, lifecycle, palette and fallback. Paper.js 0.12.18 (compatible patch release of original 0.12.0); Simplex Noise 2.4.0 (original version).
