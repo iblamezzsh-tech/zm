@@ -229,7 +229,7 @@ main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening .hero-world
 @keyframes zm-world-portrait{0%{translate:-7px 3px;scale:1}46%{translate:2px -5px;scale:1.017}100%{translate:10px -8px;scale:1.026}}
 @keyframes zm-world-portrait-mobile{from{translate:-2px 2px;scale:1}to{translate:3px -4px;scale:1.008}}
 @media(hover:hover) and (pointer:fine){
- main.zm-phase0-home .editorial-flow #film-present.zm-refined-opening :is(.caption h2,.hero-note p,.caption .eyebrow){cursor:text}
+
  main.zm-phase0-home>.site-header .minimal-connect{position:relative;overflow:hidden;isolation:isolate;transition:color .35s,border-color .35s}
  main.zm-phase0-home>.site-header .minimal-connect::before{content:"";position:absolute;inset:0;background:#252e22;z-index:-1;transform:translateY(102%);transition:transform .42s cubic-bezier(.22,1,.36,1)}
  main.zm-phase0-home:not(.ed-dark-header)>.site-header .minimal-connect:hover{color:#ffda24;border-color:#252e22}

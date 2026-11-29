@@ -1,20 +1,25 @@
-/* Original Codrops Demo 4 cursor: Stefan Kaltenegger, 2019.
-   https://github.com/skaltenegger/customcursor
-   Adapted to ZM global layout and palette. */
-.zm-noise-cursor{position:fixed;inset:0;z-index:2147483646;pointer-events:none!important;visibility:hidden;overflow:hidden}
-.zm-noise-cursor .circle-cursor{position:fixed;left:0;top:0;pointer-events:none!important}
-.zm-noise-cursor .circle-cursor--outer{width:100vw;height:100vh;z-index:2}
-.zm-noise-cursor .circle-cursor--inner{width:5px;height:5px;left:-2.5px;top:-2.5px;border-radius:50%;z-index:1;background:#ae8933}
-@media(hover:hover) and (pointer:fine){
- :root{--zm-cursor-default:auto;--zm-cursor-link:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-home:pointer;--zm-cursor-text:text}
- html,body{cursor:auto}
- :is(a[href],button:not(:disabled),summary,[role=button]:not([aria-disabled=true]),select,label[for],input[type=checkbox],input[type=radio]){cursor:pointer}
- :is(input:not([type]),input[type=text],input[type=email],input[type=search],input[type=password],input[type=url],input[type=tel],input[type=number],textarea,[contenteditable]:not([contenteditable=false])){cursor:text!important}
- :is(button:disabled,input:disabled,[aria-disabled=true]){cursor:not-allowed!important}
- input[type=range]{cursor:ew-resize!important}
+/* V70 — generated monochrome contextual cursors, based on the supplied reference.
+   Use native CSS cursors, not a simulated pointer. Keep native fallback and editing behavior. */
+@media (hover:hover) and (pointer:fine) {
+ :root {
+  --zm-cursor-default:url("/cursors/v70/default.png") 4 3, auto;
+  --zm-cursor-home:url("/cursors/v70/home.png") 4 3, pointer;
+  --zm-cursor-link:url("/cursors/v70/link.png") 9 3, pointer;
+  --zm-cursor-alt:url("/cursors/v70/link-alt.png") 4 3, pointer;
+  --zm-cursor-mail:url("/cursors/v70/mail.png") 4 3, pointer;
+  --zm-cursor-text:url("/cursors/v70/text.png") 12 12, text;
+ }
+ html,body{cursor:var(--zm-cursor-default)}
+ :is(p,h1,h2,h3,h4,h5,h6,blockquote,figcaption,dt,dd,li):not(:is(a *,button *,summary *,[role="button"] *)){cursor:var(--zm-cursor-text)}
+ :is(input:not([type]),input[type="text"],input[type="email"],input[type="search"],input[type="password"],input[type="url"],input[type="tel"],textarea,[contenteditable="true"]){cursor:var(--zm-cursor-text)}
+ :is(a[href],button:not(:disabled),summary,[role="button"]:not([aria-disabled="true"]),select,label[for],input[type="checkbox"],input[type="radio"]){cursor:var(--zm-cursor-link)!important}
+ :is(a[href],button:not(:disabled),summary,[role="button"]:not([aria-disabled="true"])) *{cursor:inherit!important}
+ :is(a[href^="http://"],a[href^="https://"]){cursor:var(--zm-cursor-alt)!important}
+ a[href="/"]{cursor:var(--zm-cursor-home)!important}
+ a[href^="mailto:"]{cursor:var(--zm-cursor-mail)!important}
+ :is(button:disabled,input:disabled,[aria-disabled="true"]){cursor:not-allowed!important}
+ input[type="range"]{cursor:ew-resize}
 }
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none){
- html[data-zm-noise=active] .zm-noise-cursor{visibility:visible}
- html[data-zm-noise=active],html[data-zm-noise=active] body,html[data-zm-noise=active] body :is(*,#zm-noise-priority):not(#zm-noise-unused){cursor:none!important}
+@media(forced-colors:active){
+ :root{--zm-cursor-default:auto;--zm-cursor-home:pointer;--zm-cursor-link:pointer;--zm-cursor-alt:pointer;--zm-cursor-mail:pointer;--zm-cursor-text:text}
 }
-@media(forced-colors:active),(prefers-reduced-motion:reduce){.zm-noise-cursor{display:none!important}}
