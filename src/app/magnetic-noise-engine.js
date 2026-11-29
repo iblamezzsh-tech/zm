@@ -8,8 +8,8 @@
  * Changes: ZM color, isolated PaperScope, delegated global hover targets,
  * React lifecycle, viewport resize, accessibility and native cursor fallback.
  */
-import paper from "paper";
-import SimplexNoise from "simplex-noise";
+const paper = window.paper;
+const SimplexNoise = window.SimplexNoise;
 import {gsap} from "gsap";
 const Util={lerp:(a,b,n)=>(1-n)*a+n*b,map:(v,imin,imax,omin,omax)=>(v-imin)*(omax-omin)/(imax-imin)+omin};
 const NATIVE='input:not([type]),input[type=text],input[type=email],input[type=search],input[type=password],input[type=url],input[type=tel],input[type=number],input[type=range],textarea,[contenteditable]:not([contenteditable=false]),button:disabled,input:disabled,[aria-disabled=true],iframe,dialog[open]';
