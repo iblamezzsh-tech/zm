@@ -72,6 +72,7 @@ export default function HomeChapters({phase0=true}:{phase0?:boolean}={}){
  const interests=["Economics","Psychology","Politics","Literature","Music"];
  return <EditorialFlow phase0={phase0}>
   {!phase0&&<MobileRecordViewer records={Array.from(new Map([...records,...archive].map(r=>[r.id,r])).values())}/>}
+  <div className="zm-portrait-desk-track"><div className="zm-portrait-desk-sticky">
   <section className={"ed-opening"+(phase0?" zm-refined-opening":"")} id="film-present" data-motion-scene="opening" data-ed-scene data-ed-theme="light">
    <div className="ed-opening-sticky"><PageAtmosphere kind="story" dark/>
     <OpeningMarquee/>
@@ -81,6 +82,7 @@ export default function HomeChapters({phase0=true}:{phase0?:boolean}={}){
    </div>
   </section>
   {phase0&&<DeskWorld/>}
+  </div></div>
   {!phase0&&<>
   <DeskSequence/>
   <section className="ed-manifesto" id="introduction" data-motion-scene="manifesto" data-ed-scene data-ed-theme="dark"><PageAtmosphere kind="story" dark/>

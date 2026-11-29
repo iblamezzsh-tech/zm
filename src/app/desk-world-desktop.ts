@@ -1,6 +1,8 @@
 // @ts-expect-error Three.js ships runtime ESM; this module exposes only the typed render/dispose contract.
 import * as T from "three";
-import {deskDesktopPose as deskWorldPose} from "./desk-world-desktop-pose";
+import {deskDesktopPose as deskWorldPose,deskTransitionPose} from "./desk-world-desktop-pose";
+import type {DeskWorldRenderer} from "./desk-world-engine";
+import {INK_ANCHORS} from "./desk-signature-registration";
 type RGB=[number,number,number];
 function art(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");paint(ctx);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
 function noise(ctx:CanvasRenderingContext2D,w:number,h:number,color:RGB,amount=12,grain=false){const d=ctx.createImageData(w,h);let seed=8213;for(let y=0;y<h;y++)for(let x=0;x<w;x++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=(seed/4294967296-.5)*amount+(grain?Math.sin(x*1.8+Math.sin(y*.2)*2)*2:0);const i=(y*w+x)*4;for(let j=0;j<3;j++)d.data[i+j]=color[j]+n;d.data[i+3]=255}ctx.putImageData(d,0,0)}
@@ -11,7 +13,7 @@ function rounded(w:number,d:number,r:number,h:number){
  const pos=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
  for(let i=0;i<pos.count;i++){if(Math.abs(n.getY(i))>.66)uv.setXY(i,pos.getX(i)/w+.5,.5-pos.getZ(i)/d);else uv.setXY(i,Math.abs(n.getX(i))>.7?pos.getZ(i)/d+.5:pos.getX(i)/w+.5,pos.getY(i)/h)}uv.needsUpdate=true;return g
 }
-export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>void):Promise<{draw:(p:number,w:number,h:number,low:boolean)=>void;dispose:()=>void}>{
+export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>void):Promise<DeskWorldRenderer>{
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.93;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  const scene=new T.Scene();scene.background=new T.Color("#665c52");const camera=new T.PerspectiveCamera(44,1,.1,150);
  // A static neutral interior with broad, indirect window reflection.
@@ -82,10 +84,11 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const paperCanvas=document.createElement("canvas");paperCanvas.width=1536;paperCanvas.height=1080;const pc=paperCanvas.getContext("2d")!;noise(pc,1536,1080,[216,204,182],15,true);
  // Fine paper fibres and slight material-scale tonal variation; no painted lighting.
  let fibreSeed=72931;const fr=()=>{fibreSeed=(Math.imul(fibreSeed,1664525)+1013904223)>>>0;return fibreSeed/4294967296};for(let i=0;i<26000;i++){const x=fr()*1536,y=fr()*1080;pc.strokeStyle=i%2?"rgba(87,71,49,.065)":"rgba(255,250,234,.18)";pc.lineWidth=.6+fr()*.65;pc.beginPath();pc.moveTo(x,y);pc.lineTo(x+1.4+fr()*4,y+(fr()-.5)*4);pc.stroke()}
+ const blank=document.createElement("canvas");blank.width=1536;blank.height=1080;blank.getContext("2d")!.drawImage(paperCanvas,0,0);const blankTex=tex(new T.CanvasTexture(blank));blankTex.colorSpace=T.SRGBColorSpace;blankTex.anisotropy=8;
  const paperTex=tex(new T.CanvasTexture(paperCanvas));paperTex.colorSpace=T.SRGBColorSpace;paperTex.anisotropy=8;
  const pgeo=new T.PlaneGeometry(4.58,3.28,64,46);pgeo.rotateX(-Math.PI/2);const pos=pgeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,.008+.26*Math.pow(Math.max(0,(x-.35)/1.94),2.2)*Math.pow(Math.max(0,(z+.35)/1.99),1.85))}pgeo.computeVertexNormals();
- mesh(pgeo,mat({map:paperTex,bumpMap:fine,bumpScale:.008,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
- const signature=new Image();pending.push(new Promise<void>(resolve=>{const timer=setTimeout(()=>{signature.onload=null;resolve()},5000);signature.onload=()=>{clearTimeout(timer);if(!disposed){pc.drawImage(signature,154,300,1228,411);paperTex.needsUpdate=true}resolve()};signature.onerror=()=>{clearTimeout(timer);resolve()};signature.src="/brand/signature.svg"}));
+ const paperMesh=mesh(pgeo,mat({map:paperTex,bumpMap:fine,bumpScale:.008,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
+ let inkReady=false;const signature=new Image();pending.push(new Promise<void>(resolve=>{const timer=setTimeout(()=>{signature.onload=null;resolve()},5000);signature.onload=()=>{clearTimeout(timer);if(!disposed){pc.drawImage(signature,154,300,1228,411);paperTex.needsUpdate=true;inkReady=true}resolve()};signature.onerror=()=>{clearTimeout(timer);resolve()};signature.src="/brand/signature.svg"}));
  // Black Berol broad marker, not the previous ballpoint.
  const marker=group(-2.92,4.28,-1.28);contact(marker,.44,3.6,.84,.03,.03);
  const rod=(r1:number,r2:number,len:number,z:number,m:any)=>{const o=mesh(new T.CylinderGeometry(r1,r2,len,48),m,0,.109,z,marker);o.rotation.x=Math.PI/2;return o};
@@ -101,5 +104,5 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
  await Promise.all(pending);renderer.shadowMap.needsUpdate=true;
  let lastW=0,lastH=0,lastLow=false;
- return {draw(p,w,h,low){if(disposed)return;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=deskWorldPose(p,w/h);camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(0,1,0);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)},dispose(){disposed=true;signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
+ return {inkReady,projectInk(){paper.updateMatrixWorld(true);camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})},draw(p,w,h,low,journey){if(disposed)return;if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};const map=journey&&!journey.ink?blankTex:paperTex;if(paperMesh.material.map!==map){paperMesh.material.map=map;paperMesh.material.needsUpdate=true}camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)},dispose(){disposed=true;signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
 }

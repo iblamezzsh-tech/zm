@@ -48,12 +48,14 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
   const sourceSignature=el.querySelector<HTMLElement>(".ed-opening-signature");
   const openingScene=scenes.find(scene=>scene.id==="film-present");
   const closingScene=scenes.find(scene=>scene.id==="next-chapter");
+  const journey=el.querySelector<HTMLElement>(".zm-portrait-desk-track");
   function hideHandoff(){
    if(!handoff)return;
    handoff.removeAttribute("data-active");
    el!.removeAttribute("data-signature-handoff");
   }
   function paintHandoff(h:number,w:number){
+   if(journey?.querySelector("#founders-desk")&&desktop.matches){hideHandoff();return}
    if(!phase0||!handoff||!sourceSignature||!openingWindow||!openingScene||!closingScene||!finaleSignature)return;
    if(!enabled||!desktop.matches||getNodeMotionTier(openingScene)!=="cinematic"||document.hidden||document.querySelector("dialog[open]")){hideHandoff();return}
    const ending=closingScene.getBoundingClientRect();
@@ -176,12 +178,15 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    // The outer scene wrappers are stationary on mobile. Read their layout
    // once per resize/content change; scroll progress comes from scrollY.
    const bounds=scenes.map(s=>{const metric=sceneMetrics.get(s);if(phone&&metric){const top=metric.top-y;return {s,r:{top,bottom:top+metric.height,height:metric.height}}}return {s,r:s.getBoundingClientRect()}});
-   const at=bounds.filter(({r})=>r.top<=anchor&&r.bottom>anchor).at(-1);
-   const dark=at?.s.dataset.edTheme==="dark"||Boolean(at?.s.id==="film-present"&&-at.r.top>h*.13);
+   const journeyActive=phase0&&cinema&&journey?.querySelector("#founders-desk")&&journey.dataset.deskBridge!=="fallback";
+   const journeyProgress=journeyActive?clamp(-journey!.getBoundingClientRect().top/Math.max(1,journey!.offsetHeight-h)):0;
+   const chapterBounds=journeyActive?bounds.filter(({s})=>s.id!==(journeyProgress<.275?"founders-desk":"film-present")):bounds;
+   const at=chapterBounds.filter(({r})=>r.top<=anchor&&r.bottom>anchor).at(-1);
+   const dark=journeyActive&&at?.s.id==="founders-desk"?journeyProgress>=.55:at?.s.dataset.edTheme==="dark"||Boolean(at?.s.id==="film-present"&&-at.r.top>h*.13);
    const finale=at?.s.id==="next-chapter";
    // Prefer the dominant visible chapter for frame attribution; nested
    // project articles belong to their parent Projects chapter.
-   const dominant=bounds.filter(({s})=>s.hasAttribute("data-motion-scene")).map(({s,r})=>({s,visible:Math.max(0,Math.min(h,r.bottom)-Math.max(0,r.top))})).sort((a,b)=>b.visible-a.visible)[0];
+   const dominant=chapterBounds.filter(({s})=>s.hasAttribute("data-motion-scene")).map(({s,r})=>({s,visible:Math.max(0,Math.min(h,r.bottom)-Math.max(0,r.top))})).sort((a,b)=>b.visible-a.visible)[0];
    const activeKey=dominant&&dominant.visible>0?dominant.s.dataset.motionScene as SceneKey:null;
    setActiveMotionScene(activeKey);
    const near=new Set(bounds.filter(({r})=>r.bottom>=-h*.35&&r.top<=h*1.35).map(({s})=>s));
@@ -210,7 +215,8 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    if(belt&&workVisible!==previousWorkVisible){belt.dataset.running=String(workVisible);previousWorkVisible=workVisible}
    for(const {s,r} of activeBounds){
     const pass=clamp((h-r.top)/(h+r.height));
-    const local=clamp(-r.top/Math.max(1,r.height-(s.id==="film-present"?openingHeight:s.id==="film-future"&&mobileCinema&&futureWindow?futureHeightCache:h)));
+    const unified=journeyActive;
+    const local=unified&&s.id==="film-present"?clamp(-journey!.getBoundingClientRect().top/Math.max(1,journey!.offsetHeight-h)/.20):clamp(-r.top/Math.max(1,r.height-(s.id==="film-present"?openingHeight:s.id==="film-future"&&mobileCinema&&futureWindow?futureHeightCache:h)));
     const edge=clamp((h-r.top)/h);
     const enter=ease(.04,.53,edge);
     write(s,"--ed-pass",pass);write(s,"--ed-enter",enter);write(s,"--ed-travel",(pass-.5)*2);
@@ -227,7 +233,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
       write(s,"--zm-copy-away",ease(.035,.29,local));
       write(s,"--zm-face-away",ease(.43,.91,local));
       write(s,"--studio-dolly",ease(.08,.82,local));
-      write(s,"--studio-night",ease(.22,.83,local));
+      write(s,"--studio-night",unified?0:ease(.22,.83,local));
       write(s,"--studio-opening-progress",local);
       write(s,"--studio-ink-bed",ease(.42,.83,local));
       write(s,"--ed-hero-exit",0);write(s,"--ed-hero-depart",0);write(s,"--ed-credit-away",0);
