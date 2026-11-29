@@ -15,7 +15,7 @@ varying vec3 vN,vP;varying vec2 vUV;
 void main(){vec4 tex=texture2D(uTex,vUV);if(tex.a<.008)discard;if(uMode==1){gl_FragColor=tex;return;}
 vec3 n=normalize(vN);vec3 l=normalize(vec3(-.65,.9,.38));float lam=max(0.,dot(n,l));
 float band=smoothstep(-1.8,-.8,vP.x+vP.z*.77)*(1.-smoothstep(2.4,4.0,vP.x+vP.z*.77));
-float illum=.61+lam*.35+band*.15;vec3 col=tex.rgb*illum*vec3(1.035,1.0,.94);
+float illum=.61+lam*.35+band*.15;vec3 col=tex.rgb*illum*vec3(1.025,1.0,.96);
 if(uMode==2){vec3 h=normalize(l+normalize(uEye-vP));col+=vec3(.30,.29,.26)*pow(max(0.,dot(n,h)),26.);}
 gl_FragColor=vec4(col,tex.a);}
 `;
@@ -33,7 +33,7 @@ function surface(w:number,h:number,color:[number,number,number],kind:"wood"|"pap
  ctx.putImageData(im,0,0);return {c,ctx};
 }
 function labelTexture(){
- const {c,ctx}=surface(512,512,[226,177,56],"paper");ctx.fillStyle="#28251c";ctx.font="bold 36px Arial";ctx.fillText("OverThink",226,76);ctx.font="bold 68px Arial";ctx.textAlign="right";ctx.fillText("01",477,463);ctx.textAlign="left";ctx.strokeStyle="#3d3324";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(275,224,43,21,-.65,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(246,338,43,12,-.1,0,Math.PI*2);ctx.stroke();ctx.setLineDash([7,10]);ctx.beginPath();ctx.moveTo(269,250);ctx.quadraticCurveTo(220,280,246,324);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(386,281);ctx.lineTo(403,304);ctx.lineTo(451,246);ctx.stroke();return c;
+ const {c,ctx}=surface(512,512,[226,177,56],"paper");ctx.fillStyle="#28251c";ctx.font="bold 40px Arial";ctx.fillText("OverThink",226,76);ctx.font="bold 68px Arial";ctx.textAlign="right";ctx.fillText("01",477,463);ctx.textAlign="left";ctx.strokeStyle="#3d3324";ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(275,224,43,21,-.65,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(246,338,43,12,-.1,0,Math.PI*2);ctx.stroke();ctx.setLineDash([7,10]);ctx.beginPath();ctx.moveTo(269,250);ctx.quadraticCurveTo(220,280,246,324);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(386,281);ctx.lineTo(403,304);ctx.lineTo(451,246);ctx.stroke();return c;
 }
 function laptopTexture(){
  const {c,ctx}=surface(1024,1024,[170,173,172],"metal");const g=ctx.createLinearGradient(0,0,1024,640);g.addColorStop(0,"#ffffff38");g.addColorStop(.5,"#ffffff00");g.addColorStop(1,"#232d3530");ctx.fillStyle=g;ctx.fillRect(0,0,1024,1024);ctx.scale(1,1.6);
@@ -59,7 +59,7 @@ export function createDeskRenderer(canvasEl:HTMLCanvasElement,onTexture:()=>void
  const meshes:Mesh[]=[],textures:WebGLTexture[]=[];let disposed=false;
  function texture(image:HTMLCanvasElement){const t=gl!.createTexture();if(!t)throw Error("texture");textures.push(t);gl!.bindTexture(gl!.TEXTURE_2D,t);gl!.texImage2D(gl!.TEXTURE_2D,0,gl!.RGBA,gl!.RGBA,gl!.UNSIGNED_BYTE,image);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_S,gl!.CLAMP_TO_EDGE);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_WRAP_T,gl!.CLAMP_TO_EDGE);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_MIN_FILTER,gl!.LINEAR_MIPMAP_LINEAR);gl!.texParameteri(gl!.TEXTURE_2D,gl!.TEXTURE_MAG_FILTER,gl!.LINEAR);gl!.generateMipmap(gl!.TEXTURE_2D);return t}
  const solid=(color:[number,number,number],kind:"solid"|"metal"|"leather"="solid")=>texture(surface(64,64,color,kind).c);
- const wood=texture(surface(1024,1024,[105,91,79],"wood").c),metal=solid([114,120,119],"metal"),black=solid([29,31,29]),leather=solid([39,42,39],"leather"),edge=texture(pageEdges()),yellow=texture(labelTexture()),shadow=texture(shadowTexture()),silver=solid([171,178,178],"metal"),barrel=solid([72,78,78],"metal");
+ const wood=texture(surface(1024,1024,[120,108,96],"wood").c),metal=solid([114,120,119],"metal"),black=solid([29,31,29]),leather=solid([39,42,39],"leather"),edge=texture(pageEdges()),yellow=texture(labelTexture()),shadow=texture(shadowTexture()),silver=solid([171,178,178],"metal"),barrel=solid([72,78,78],"metal");
  // All texture dimensions are powers of two for WebGL 1 mipmaps.
  const paper=surface(1024,1024,[234,222,197],"paper");const paperTex=texture(paper.c);
  let signed=false;const signature=new Image();signature.onerror=()=>{if(!disposed)onTexture()};signature.onload=()=>{if(disposed)return;paper.ctx.drawImage(signature,105,306,814,401);gl.bindTexture(gl.TEXTURE_2D,paperTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paper.c);gl.generateMipmap(gl.TEXTURE_2D);signed=true;onTexture()};signature.src="/brand/signature.svg";
@@ -87,30 +87,30 @@ export function createDeskRenderer(canvasEl:HTMLCanvasElement,onTexture:()=>void
   mesh(data,tex,mode);
  }
  // A single fixed arrangement, front edge is positive Z.
- grid(0,0,34,34,-.026,0,wood);
- grid(-2.62,-2.37,6.35,4.15,-.012,-.085,shadow,1);
- grid(3.18,-2.16,3.51,4.04,-.011,.045,shadow,1);
- grid(2.32,1.02,2.62,2.66,-.009,-.12,shadow,1);
- grid(-.58,1.15,5.94,4.25,-.007,-.105,shadow,1);
- grid(.02,3.42,4.16,.52,-.005,-.09,shadow,1);
- box(-2.68,-2.44,5.92,3.72,0,.105,-.085,metal,metal,2,.12);
- box(-2.68,-2.44,5.92,3.72,.11,.095,-.085,texture(laptopTexture()),metal,2,.12);
- box(3.16,-2.18,3.02,3.65,0,.075,.045,leather,leather,0,.13);
- box(3.16,-2.18,2.91,3.54,.075,.235,.045,edge,edge,0,.09);
- box(3.16,-2.18,3.04,3.65,.31,.09,.045,texture(plannerTexture()),leather,0,.13);
- box(3.91,-2.12,1.52,.46,.4,.077,.045,leather,leather,0,.22);
- box(4.23,-2.12,.18,.54,.476,.042,.045,black,leather,0,.06);
- grid(2.37,1.04,2.45,2.45,.018,-.12,yellow);
- grid(-.60,1.18,5.85,4.09,.024,-.105,shadow,1);
- grid(-.67,1.07,5.48,3.72,.044,-.105,paperTex,0,.24,32);
- // Cylindrical pen, tapered metal nib, grip and clip.
- rod(.02,3.42,.105,-.09,-1.91,-1.54,.012,.076,silver);
- rod(.02,3.42,.105,-.09,-1.54,-.75,.083,.083,black,0);
- for(let i=0;i<11;i++)rod(.02,3.42,.105,-.09,-1.49+i*.063,-1.47+i*.063,.087,.087,black,0);
- rod(.02,3.42,.105,-.09,-.75,1.35,.071,.071,barrel);
- rod(.02,3.42,.105,-.09,1.35,1.72,.083,.078,black,0);
- rod(.02,3.42,.105,-.09,1.72,1.91,.053,.04,black,0);
- box(.97,3.33,.85,.10,.18,.038,-.09,black,black,0,.045);
+ grid(0,0,68,68,-.026,0,wood);
+ // Object positions follow the supplied overhead reference; positive Z is foreground.
+ grid(-2.20,-1.99,6.9,4.35,-.012,-.115,shadow,1);
+ grid(4.05,-.45,3.55,4.62,-.011,-.045,shadow,1);
+ grid(1.45,1.72,1.88,1.35,-.009,-.17,shadow,1);
+ grid(-.92,2.06,4.55,3.46,-.007,-.115,shadow,1);
+ grid(-4.32,2.45,2.85,.38,-.005,-1.20,shadow,1);
+ box(-2.25,-2.04,6.48,3.95,0,.105,-.115,metal,metal,2,.12);
+ box(-2.25,-2.04,6.48,3.95,.11,.095,-.115,texture(laptopTexture()),metal,2,.12);
+ box(4.05,-.5,3.16,4.28,0,.075,-.045,leather,leather,0,.13);
+ box(4.05,-.5,3.05,4.17,.075,.19,-.045,edge,edge,0,.09);
+ box(4.05,-.5,3.18,4.28,.265,.09,-.045,texture(plannerTexture()),leather,0,.13);
+ box(4.86,-.54,1.48,.46,.355,.077,-.045,leather,leather,0,.22);
+ box(5.17,-.55,.18,.54,.432,.042,-.045,black,leather,0,.06);
+ grid(1.45,1.72,2.10,1.28,.018,-.17,yellow);
+ grid(-.92,2.06,4.55,3.46,.024,-.115,shadow,1);
+ grid(-.92,2.06,4.25,3.15,.044,-.115,paperTex,0,.13,24);
+ // Pen is diagonal in the lower left, with the nib facing the near edge.
+ rod(-4.32,2.45,.095,-1.20,-1.34,-1.08,.012,.052,silver);
+ rod(-4.32,2.45,.095,-1.20,-1.08,-.50,.062,.062,black,0);
+ rod(-4.32,2.45,.095,-1.20,-.50,.93,.052,.052,barrel);
+ rod(-4.32,2.45,.095,-1.20,.93,1.16,.062,.056,black,0);
+ rod(-4.32,2.45,.095,-1.20,1.16,1.34,.039,.03,black,0);
+ box(-4.03,1.75,.55,.07,.16,.035,-1.20,black,black,0,.03);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(.35,.30,.25,1);
  function render(p:number,w:number,h:number,portrait:boolean,balanced:boolean){if(disposed||gl!.isContextLost())return;const ratio=Math.min(window.devicePixelRatio||1,balanced?1.15:1.65,1500/Math.max(w,h));const W=Math.max(1,Math.round(w*ratio)),H=Math.max(1,Math.round(h*ratio));if(canvasEl.width!==W||canvasEl.height!==H){canvasEl.width=W;canvasEl.height=H}gl!.viewport(0,0,W,H);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);const cam=deskCamera(p,w/h,portrait);gl!.uniform3fv(uniforms.uEye,cam.eye);gl!.uniform3fv(uniforms.uRight,cam.right);gl!.uniform3fv(uniforms.uUp,cam.up);gl!.uniform3fv(uniforms.uForward,cam.forward);gl!.uniform1f(uniforms.uTan,cam.tan);gl!.uniform1f(uniforms.uAspect,w/h);gl!.uniform1i(uniforms.uTex,0);
  for(const m of meshes){gl!.depthMask(m.mode!==1);gl!.uniform1i(uniforms.uMode,m.mode);gl!.bindTexture(gl!.TEXTURE_2D,m.texture);gl!.bindBuffer(gl!.ARRAY_BUFFER,m.buffer);gl!.enableVertexAttribArray(aPos);gl!.vertexAttribPointer(aPos,3,gl!.FLOAT,false,32,0);gl!.enableVertexAttribArray(aNormal);gl!.vertexAttribPointer(aNormal,3,gl!.FLOAT,false,32,12);gl!.enableVertexAttribArray(aUV);gl!.vertexAttribPointer(aUV,2,gl!.FLOAT,false,32,24);gl!.drawArrays(gl!.TRIANGLES,0,m.count)}gl!.depthMask(true)}
