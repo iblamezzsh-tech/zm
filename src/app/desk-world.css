@@ -88,17 +88,17 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true]{view-timeline-name:--zm-desk-scroll;view-timeline-axis:block;view-timeline-inset:0}
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature{
    right:var(--ink-start-right);bottom:var(--ink-start-bottom);width:var(--ink-start-w);transform-origin:center;will-change:transform;
-   animation:zm-native-hero-sign auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 3.2% contain 16%;
+   animation:zm-original-ink-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 100%;transform:none!important;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature .signature{
-   animation:zm-native-hero-rotate auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 3.2% contain 16%;
+   animation:none!important;transform:none!important;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present .ed-opening-credits::before{
    animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 14.5% contain 20%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-bridge{
-   animation:zm-native-ink-move auto cubic-bezier(.42,0,.58,1) both,zm-native-ink-visible auto steps(1,end) both;
-   animation-timeline:--zm-desk-scroll,--zm-desk-scroll;animation-range:contain 20% contain 35%,contain 0% contain 100%;
+   animation:zm-native-single-ink auto both,zm-native-ink-visible auto steps(1,end) both;
+   animation-timeline:--zm-desk-scroll,--zm-desk-scroll;animation-range:contain 0% contain 35%,contain 0% contain 100%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-tone{
    animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 20% contain 35%;
@@ -115,6 +115,27 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
  @keyframes zm-native-hero-rotate{from{transform:rotate(0deg)}to{transform:rotate(-7deg)}}
  @keyframes zm-native-ink-move{from{transform:var(--native-ink-from)}to{transform:var(--native-ink-to)}}
  @keyframes zm-native-paper-bed{from{opacity:0}to{opacity:1}}
- @keyframes zm-native-ink-visible{0%,19.999%{opacity:0}20%,34.999%{opacity:1}35%,100%{opacity:0}}
+ @keyframes zm-native-ink-visible{0%,0.999%{opacity:0}1%,34.999%{opacity:1}35%,100%{opacity:0}}
  @keyframes zm-native-signed-visible{0%,34.999%{opacity:0}35%,100%{opacity:1}}
+}
+
+/* One rasterized authentic signature follows the entire desktop journey.
+   The first one percent is an exact still; all subsequent position/scale/rotation
+   are sampled on the compositor, including the edge-to-center phase. */
+.zm-desk-ink-warm{display:none}
+@supports (animation-timeline: view()) and (animation-range: contain 20% contain 35%){
+ @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-warm{display:block;opacity:1}
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-gold{
+   animation:zm-native-paper-bed auto linear both;animation-timeline:--zm-desk-scroll;animation-range:contain 1% contain 19%;
+  }
+  /* The earlier rule uses display:none for the original in registration.
+     Before registration, both source and bridge have native complementary opacity. */
+ }
+ @keyframes zm-original-ink-visible{0%,.999%{opacity:1}1%,100%{opacity:0}}
+ @keyframes zm-native-single-ink{
+  0%,2.857142%{transform:var(--native-ink-edge);animation-timing-function:cubic-bezier(.32,.12,.24,1)}
+  54.285714%,57.142857%{transform:var(--native-ink-from);animation-timing-function:cubic-bezier(.42,0,.58,1)}
+  100%{transform:var(--native-ink-to)}
+ }
 }

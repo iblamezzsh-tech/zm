@@ -5,23 +5,24 @@ import {subscribeMotion,requestMotionFrame} from "./motion-clock";
 import {INK_ANCHORS,clamp,smooth,interpolateInk,inkMatrix} from "./desk-signature-registration";
 import "./desk-world.css";
 export default function DeskWorld(){
- const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null),blankMacro=useRef<HTMLCanvasElement>(null),signedMacro=useRef<HTMLCanvasElement>(null),inkLayer=useRef<HTMLCanvasElement>(null),goldLayer=useRef<HTMLCanvasElement>(null);
+ const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null),blankMacro=useRef<HTMLCanvasElement>(null),signedMacro=useRef<HTMLCanvasElement>(null),inkLayer=useRef<HTMLCanvasElement>(null),goldLayer=useRef<HTMLCanvasElement>(null),warmLayer=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
-  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current,blank=blankMacro.current,signed=signedMacro.current,ink=inkLayer.current,gold=goldLayer.current;if(!s||!f||!c||!bridge||!blank||!signed||!ink||!gold)return;
+  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current,blank=blankMacro.current,signed=signedMacro.current,ink=inkLayer.current,gold=goldLayer.current,warm=warmLayer.current;if(!s||!f||!c||!bridge||!blank||!signed||!ink||!gold||!warm)return;
   const track=s.closest<HTMLElement>(".zm-portrait-desk-track"),flow=s.closest<HTMLElement>(".editorial-flow"),hero=track?.querySelector<HTMLElement>("#film-present"),source=hero?.querySelector<SVGSVGElement>(".ed-opening-signature svg");
   const desktop=matchMedia("(min-width:900px) and (min-height:500px) and (pointer:fine)"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let alive=true,near=false,loading=false,failed=false,last="",lastFrame="",registration:{key:string;start:{x:number;y:number}[];end:{x:number;y:number}[];color:string}|null=null,world:Awaited<ReturnType<typeof import("./desk-world-engine").createWorld>>|null=null;
   // Bake the exact SVG at a resolution above the largest displayed signature.
-  async function prepareInk(color:string){const image=new Image();image.src="/brand/signature.svg";await image.decode();if(!alive)return;for(const [layer,tone] of [[gold!,"#ffda24"],[ink!,color]] as const){layer.width=1912;layer.height=640;const ctx=layer.getContext("2d");if(!ctx)throw Error("Ink canvas unavailable");ctx.drawImage(image,0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-in";ctx.fillStyle=tone;ctx.fillRect(0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-over"}}
+  async function prepareInk(color:string){const image=new Image();image.src="/brand/signature.svg";await image.decode();if(!alive)return;for(const [layer,tone] of [[warm!,"#d8ac00"],[gold!,"#ffda24"],[ink!,color]] as const){layer.width=1912;layer.height=640;const ctx=layer.getContext("2d");if(!ctx)throw Error("Ink canvas unavailable");ctx.drawImage(image,0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-in";ctx.fillStyle=tone;ctx.fillRect(0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-over"}}
   // Native view timeline uses actual sticky travel rather than a time-based tween.
   const native=CSS.supports("animation-timeline: view()")&&CSS.supports("animation-range: contain 20% contain 35%");
   function configureNative(width:number,height:number,anchors:{x:number;y:number}[]){
    if(!native||!track||!source)return;
    const startW=Math.max(105,Math.min(width*.175,260)),endW=Math.min(width*.63,height*1.10,840),startH=startW*160/478;
-   const dx=width/2-(width*.967-startW/2),dy=height*.48-(height*.88-startH/2);
+
    const angle=-7*Math.PI/180,k=endW/478,cos=Math.cos(angle),sin=Math.sin(angle);
    const points=INK_ANCHORS.map(([x,y])=>{const xx=(x-339)*k,yy=(y-108)*k;return {x:width/2+xx*cos-yy*sin,y:height*.48+xx*sin+yy*cos}});
-   track.style.setProperty("--native-hero-travel","translate3d("+dx+"px,"+dy+"px,0) scale("+endW/startW+")");
+   const startPoints=INK_ANCHORS.map(([x,y])=>({x:width*.967-startW+(x-100)*startW/478,y:height*.88-startH+(y-28)*startW/478}));
+   bridge!.style.setProperty("--native-ink-edge","matrix("+inkMatrix(startPoints).join(",")+")");
    bridge!.style.setProperty("--native-ink-from","matrix("+inkMatrix(points).join(",")+")");
    bridge!.style.setProperty("--native-ink-to","matrix("+inkMatrix(anchors).join(",")+")");
    track.dataset.nativeInk="true"
@@ -92,5 +93,5 @@ export default function DeskWorld(){
   const unsub=subscribeMotion(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;draw()})}});reduced.addEventListener("change",requestMotionFrame);desktop.addEventListener("change",requestMotionFrame);
   return()=>{alive=false;reset();io.disconnect();ro.disconnect();unsub();reduced.removeEventListener("change",requestMotionFrame);desktop.removeEventListener("change",requestMotionFrame);c.removeEventListener("webglcontextlost",lost);world?.dispose()}
  },[]);
- return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} className="zm-desk-live" aria-hidden="true"/><canvas ref={blankMacro} className="zm-macro-frame zm-macro-blank" aria-hidden="true"/><canvas ref={signedMacro} className="zm-macro-frame zm-macro-signed" aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><canvas ref={goldLayer} className="zm-desk-ink-gold"/><canvas ref={inkLayer} className="zm-desk-ink-tone"/></div></div></section>
+ return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} className="zm-desk-live" aria-hidden="true"/><canvas ref={blankMacro} className="zm-macro-frame zm-macro-blank" aria-hidden="true"/><canvas ref={signedMacro} className="zm-macro-frame zm-macro-signed" aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><canvas ref={warmLayer} className="zm-desk-ink-warm"/><canvas ref={goldLayer} className="zm-desk-ink-gold"/><canvas ref={inkLayer} className="zm-desk-ink-tone"/></div></div></section>
 }
