@@ -116,7 +116,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
   const sceneMetrics=new Map<HTMLElement,{top:number;height:number}>();
   let metricsDirty=true,metricsWidth=0,metricsHeight=0,openingHeightCache=0,galleryHeightCache=0,futureHeightCache=0,documentHeightCache=0;
   const finaleOffsets=new Map<HTMLElement,number>();
-  let previousWorkVisible=false;
+  let previousWorkVisible=false,macroSettled=false;
   const belt=el.querySelector<HTMLElement>(".ed-work-banner");
   const railActive=()=>cinema||mobileCinema;
   type Channel={node:HTMLElement;key:string;value:number;target:number;duration:number};
@@ -155,6 +155,12 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    const h=window.innerHeight,w=window.innerWidth,anchor=Math.min(70,h*.12);
    const y=window.scrollY;
    const phone=w<=899;
+   // The hero is fully settled during the registered macro. No unrelated layout or motion work on these frames.
+   const macroTrack=phase0&&cinema&&journey?.querySelector<HTMLElement>("#founders-desk[data-macro-ready=true]");
+   const macroP=macroTrack&&journey?clamp(-journey.getBoundingClientRect().top/Math.max(1,journey.offsetHeight-h)):-1;
+   const macroHold=macroP>=.20&&macroP<=.36;
+   if(macroHold&&macroSettled&&!metricsDirty&&metricsWidth===w&&metricsHeight===h)return;
+   macroSettled=macroHold;
    if(metricsDirty||metricsWidth!==w||metricsHeight!==h){
     metricsDirty=false;metricsWidth=w;metricsHeight=h;
     openingHeightCache=openingWindow?.clientHeight||h;galleryHeightCache=collageWindow?.clientHeight||h;futureHeightCache=futureWindow?.clientHeight||h;
@@ -376,7 +382,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    applySceneTiers(el!);
    enabled=!manual&&!reduced.matches;cinema=enabled&&desktop.matches;mobileCinema=enabled&&mobile.matches;
    el!.dataset.edMotion=String(enabled);el!.dataset.edCinema=String(cinema);el!.dataset.edMobileCinema=String(mobileCinema);
-   stopPacing();initializing=true;previousNear.clear();if(lookButton)lookButton.inert=false;if(!mobileCinema){const opening=scenes.find(s=>s.id==="film-present");if(opening)delete opening.dataset.creditStage;}
+   stopPacing();macroSettled=false;initializing=true;previousNear.clear();if(lookButton)lookButton.inert=false;if(!mobileCinema){const opening=scenes.find(s=>s.id==="film-present");if(opening)delete opening.dataset.creditStage;}
    if(!railActive()){railX=0;collage?.style.setProperty("--rail-x","0px")}layout();render();requestMotionFrame();
   }
   function change(){manual=!manual;mode()}

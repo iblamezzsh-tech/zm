@@ -71,3 +71,13 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-macro-signed{will-change:opacity;transform:translateZ(0)}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #film-present .ed-opening-credits::before{will-change:opacity;transform:translateZ(0)}
 }
+
+/* Once the opening is fully settled, the match cut needs only a solid paper bed,
+ a full-quality macro plate, and two high-resolution copies of the authentic ink.
+ Never composite the covered photographic hero behind these layers. */
+@media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-desk-bridge=register] #film-present{visibility:hidden!important;pointer-events:none!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-desk-bridge=register] #founders-desk .zm-desk-world-stage{background:var(--macro-paper-color,#d5cdb9)!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-bridge canvas{position:absolute;inset:0;display:block;width:478px;height:160px;visibility:visible!important;pointer-events:none;transform:translateZ(0)}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-gold{opacity:1}
+}
