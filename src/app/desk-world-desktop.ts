@@ -75,6 +75,13 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  await prepareSlice();
  const leatherGrain=tex(art(768,768,c=>{noise(c,768,768,[140,140,140],8);let seed=2389;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=-4;y<770;y+=7)for(let x=-4;x<770;x+=7){const X=x+rand()*5,Y=y+rand()*5;c.strokeStyle="rgba(70,70,70,.38)";c.lineWidth=.65;c.beginPath();c.ellipse(X,Y,2.7+rand()*1.4,1.3+rand()*1.6,rand()*3.1,0,Math.PI*1.8);c.stroke();c.strokeStyle="rgba(205,205,205,.22)";c.beginPath();c.ellipse(X-.5,Y-.6,2.4,1.2,rand()*2,0,Math.PI);c.stroke()}}));leatherGrain.colorSpace=T.NoColorSpace;
  const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.315,anisotropy:.27,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.10});
+ // The broad window reflection is already represented in the room PMREM.
+ // Attenuate the duplicate point-source microfacet peak on the laptop lid only.
+ // Indirect reflection, diffuse lighting, aperture and paper stay untouched.
+ metal.onBeforeCompile=(shader:any)=>{const chunk=T.ShaderChunk.lights_physical_pars_fragment;
+  shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_pars_fragment>",chunk.replace("reflectedLight.directSpecular += irradiance * BRDF_GGX(","reflectedLight.directSpecular += .26 * irradiance * BRDF_GGX("))
+ };
+ metal.customProgramCacheKey=()=>"zm-window-metal-soft-peak-v1";
  const metalEdge=mat({color:"#a7a9a8",metalness:.88,roughness:.29,envMapIntensity:1.12});
  const dark=mat({color:"#242725",roughness:.68});
  const leather=mat({color:"#313332",roughness:.68,clearcoat:.055,clearcoatRoughness:.64,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:1.04});
@@ -88,7 +95,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
    const edge=Math.min(v,1-v),fold=Math.exp(-Math.pow((u-.68)/.06,2)),ridge=Math.exp(-Math.pow((edge-.045)/.03,2));
    const relief=128+n*75+(strap?9*ridge-12*fold:0);
    const rough=175-n*30+(strap?10*fold-10*ridge:0);
-   const albedo=base+n*16+(strap?7*ridge-9*fold:0);
+   const albedo=base+n*23+(strap?7*ridge-9*fold:0);
    const value=kind==="color"?albedo:kind==="relief"?relief:rough;
    out.data[i]=value+(kind==="color"?2:0);out.data[i+1]=value;out.data[i+2]=value-(kind==="color"?2:0);out.data[i+3]=255
   }ctx.putImageData(out,0,0)}));t.colorSpace=kind==="color"?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=strap?T.ClampToEdgeWrapping:T.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.minFilter=T.LinearMipmapLinearFilter;return t};
@@ -125,7 +132,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const planner=group(3.32,.82,.065);contact(planner,3.65,4.75,.78);
  slab(planner,3.08,3.95,.083,.026,leather,.11);slab(planner,2.84,3.73,.31,.109,pages,.065);slab(planner,3.08,3.95,.105,.419,leather,.11);
  mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
- const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#b1aa9c";c.lineWidth=2.8;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
+ const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#b1aa9c";c.lineWidth=3.2;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
  const stitch=top(planner,3.0,3.87,.526,mat({map:cover,transparent:true,depthWrite:false,roughness:.94}));stitch.castShadow=false;
  const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#4f4d47",roughness:.83,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.045,clearcoatRoughness:.69,envMapIntensity:1.04});
  // Local material coordinates separate the grain, folded edge and compressed keeper region.
@@ -208,11 +215,11 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  await Promise.all(pending);
  if(leatherPhoto){
   const source=leatherPhoto.image;
-  const coverMaps=leatherMaps(source,1.65,4.8,51);
-  Object.assign(leather,coverMaps,{roughness:.93,bumpScale:.0055});leather.color.set("#ffffff");leather.needsUpdate=true;
-  const strapMaps=leatherMaps(source,1,1,58,true);
+  const coverMaps=leatherMaps(source,1.65,4.8,65);
+  Object.assign(leather,coverMaps,{roughness:.93,bumpScale:.0058});leather.color.set("#ffffff");leather.needsUpdate=true;
+  const strapMaps=leatherMaps(source,1,1,73,true);
   Object.assign(strapMat,strapMaps,{bumpScale:.0045});strapMat.color.set("#ffffff");strapMat.needsUpdate=true;
-  const keeperMaps=leatherMaps(source,.25,.7,52);
+  const keeperMaps=leatherMaps(source,.25,.7,64);
   Object.assign(keeperMaterial,keeperMaps,{bumpScale:.0036});keeperMaterial.color.set("#ffffff");keeperMaterial.needsUpdate=true
  }
  // Static desk geometry, lighting and exact shadow map stay unchanged.
