@@ -26,11 +26,11 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  function card(x:number,y:number,z:number,w:number,h:number,rgb:RGB){const a=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(...rgb),toneMapped:false}));a.position.set(x,y,z);a.lookAt(0,0,0);room.add(a)}
  // A single large window, with a soft falloff in the reflection map.
  const daylight=[-5.8,8.8,-7.2] as const;
- const windowMap=art(256,384,c=>{const d=c.createImageData(256,384);const ease=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};for(let y=0;y<384;y++)for(let x=0;x<256;x++){const u=(x/255-.5)*2,v=(y/383-.5)*2;const e=ease((1-Math.abs(u))/.23)*ease((1-Math.abs(v))/.19),i=(y*256+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=Math.round(255*e);d.data[i+3]=255}c.putImageData(d,0,0)});
- const windowCard=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({map:windowMap,color:new T.Color(6.7,6.40,5.88),toneMapped:false}));windowCard.position.set(...daylight);windowCard.lookAt(0,0,.5);room.add(windowCard);
+ const windowMap=art(256,384,c=>{const d=c.createImageData(256,384);const ease=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};for(let y=0;y<384;y++)for(let x=0;x<256;x++){const u=(x/255-.5)*2,v=(y/383-.5)*2;const e=ease((1-Math.abs(u))/.42)*ease((1-Math.abs(v))/.36),i=(y*256+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=Math.round(255*e);d.data[i+3]=255}c.putImageData(d,0,0)});
+ const windowCard=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({map:windowMap,color:new T.Color(4.7,4.52,4.22),toneMapped:false}));windowCard.position.set(...daylight);windowCard.lookAt(0,0,.5);room.add(windowCard);
  card(6,4,-4,7,5,[.40,.43,.45]);card(0,-3,5,12,8,[.12,.11,.10]);
  await prepareSlice();
- const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.012,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.43;windowMap.dispose();room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
+ const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.018,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.43;windowMap.dispose();room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
  const ambient=new T.HemisphereLight("#eee9df","#514a44",.32);scene.add(ambient);
  // The window's soft penumbra is a world-space projected light, never a screen overlay.
  // The aperture falls obliquely across the tabletop and stays fixed as the camera moves.
@@ -48,7 +48,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  scene.add(light,light.target);
  // Diffuse indirect bounce from that same opening, no second opposing key.
  const bounce=new T.DirectionalLight("#eee7da",.64);bounce.position.set(...daylight);scene.add(bounce);
- const fill=new T.DirectionalLight("#e0e2e4",.24);fill.position.set(6,5,-5);scene.add(fill);
+ const fill=new T.DirectionalLight("#e8e5df",.38);fill.position.set(6,7,4);scene.add(fill);
 
  const textures:any[]=[aperture];const materials:any[]=[];const geometries:any[]=[];let disposed=false;
  // Use the identical base PBR shader for matte objects; retain Physical for
@@ -74,12 +74,26 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const fine=tex(art(1024,1024,c=>{noise(c,1024,1024,[128,128,128],25);c.strokeStyle="#a0a0a033";c.lineWidth=.8;for(let y=7;y<1024;y+=11)for(let x=0;x<1024;x+=19){c.beginPath();c.moveTo(x,y);c.lineTo(x+5,y+2*Math.sin(x+y));c.stroke()}}));fine.colorSpace=T.NoColorSpace;
  await prepareSlice();
  const leatherGrain=tex(art(768,768,c=>{noise(c,768,768,[140,140,140],8);let seed=2389;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=-4;y<770;y+=7)for(let x=-4;x<770;x+=7){const X=x+rand()*5,Y=y+rand()*5;c.strokeStyle="rgba(70,70,70,.38)";c.lineWidth=.65;c.beginPath();c.ellipse(X,Y,2.7+rand()*1.4,1.3+rand()*1.6,rand()*3.1,0,Math.PI*1.8);c.stroke();c.strokeStyle="rgba(205,205,205,.22)";c.beginPath();c.ellipse(X-.5,Y-.6,2.4,1.2,rand()*2,0,Math.PI);c.stroke()}}));leatherGrain.colorSpace=T.NoColorSpace;
- const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.235,anisotropy:.35,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.48});
- const metalEdge=mat({color:"#a7a9a8",metalness:.88,roughness:.24,envMapIntensity:1.28});
+ const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.315,anisotropy:.27,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.10});
+ const metalEdge=mat({color:"#a7a9a8",metalness:.88,roughness:.29,envMapIntensity:1.12});
  const dark=mat({color:"#242725",roughness:.68});
- const leather=mat({color:"#313332",roughness:.60,clearcoat:.075,clearcoatRoughness:.62,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:.86});
+ const leather=mat({color:"#313332",roughness:.68,clearcoat:.055,clearcoatRoughness:.64,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:1.04});
  let leatherPhoto:any=null;
- load("/desk-assets/leather-grain-v2.webp",t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3.2,5.0);t.anisotropy=renderer.capabilities.getMaxAnisotropy();leatherPhoto=t;leather.map=t;leather.color.set("#ffffff");leather.bumpMap=t;leather.bumpScale=.0032;leather.needsUpdate=true});
+ load("/desk-assets/leather-relief-v3.webp",t=>{leatherPhoto=t});
+ // A small variation in the roughness of every pebble breaks up the plastic sheen.
+ function leatherMaps(source:any,repeatX:number,repeatY:number,base:number,strap=false){
+  const W=source.width,H=source.height,buf=document.createElement("canvas");buf.width=W;buf.height=H;const c=buf.getContext("2d",{willReadFrequently:true})!;
+  c.drawImage(source,0,0);const raw=c.getImageData(0,0,W,H);
+  const make=(kind:string)=>{const t=tex(art(W,H,ctx=>{const out=ctx.createImageData(W,H);for(let i=0;i<raw.data.length;i+=4){const x=(i/4)%W,y=Math.floor(i/4/W),n=(raw.data[i]-128)/112,u=x/(W-1),v=y/(H-1);
+   const edge=Math.min(v,1-v),fold=Math.exp(-Math.pow((u-.68)/.06,2)),ridge=Math.exp(-Math.pow((edge-.045)/.03,2));
+   const relief=128+n*75+(strap?9*ridge-12*fold:0);
+   const rough=175-n*30+(strap?10*fold-10*ridge:0);
+   const albedo=base+n*16+(strap?7*ridge-9*fold:0);
+   const value=kind==="color"?albedo:kind==="relief"?relief:rough;
+   out.data[i]=value+(kind==="color"?2:0);out.data[i+1]=value;out.data[i+2]=value-(kind==="color"?2:0);out.data[i+3]=255
+  }ctx.putImageData(out,0,0)}));t.colorSpace=kind==="color"?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=strap?T.ClampToEdgeWrapping:T.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.minFilter=T.LinearMipmapLinearFilter;return t};
+  return {map:make("color"),bumpMap:make("relief"),roughnessMap:make("rough")}
+ }
  const edges=tex(art(768,192,c=>{noise(c,768,192,[195,180,153],12);for(let y=2;y<192;y+=3){c.fillStyle="rgba(78,64,51,.20)";c.fillRect(0,y,768,.65)}}));
  const pages=mat({map:edges,roughness:.96,bumpMap:fine,bumpScale:.003,envMapIntensity:.23});
 
@@ -111,9 +125,9 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const planner=group(3.32,.82,.065);contact(planner,3.65,4.75,.78);
  slab(planner,3.08,3.95,.083,.026,leather,.11);slab(planner,2.84,3.73,.31,.109,pages,.065);slab(planner,3.08,3.95,.105,.419,leather,.11);
  mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
- const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#a5a095";c.lineWidth=1.7;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
+ const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#b1aa9c";c.lineWidth=2.8;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
  const stitch=top(planner,3.0,3.87,.526,mat({map:cover,transparent:true,depthWrite:false,roughness:.94}));stitch.castShadow=false;
- const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#4f4d47",roughness:.63,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.065,clearcoatRoughness:.69,envMapIntensity:1.02});
+ const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#4f4d47",roughness:.83,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.045,clearcoatRoughness:.69,envMapIntensity:1.04});
  // Local material coordinates separate the grain, folded edge and compressed keeper region.
  // This is leather relief on the existing strap, not added geometry.
  const strapAlbedo=tex(art(1024,320,c=>{const d=c.createImageData(1024,320);let seed=3129;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=0;y<320;y++)for(let x=0;x<1024;x++){
@@ -124,14 +138,15 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  // A contact occlusion mask hugs the strap and keeper, with a short soft edge.
  const strapAO=tex(art(512,240,c=>{const d=c.createImageData(512,240);for(let y=0;y<240;y++)for(let x=0;x<512;x++){const X=(x/511-.5)*1.72,Z=(y/239-.5)*.76;
  const ox=Math.abs(X)-.70,oz=Math.abs(Z)-.23,dist=Math.hypot(Math.max(0,ox),Math.max(0,oz))+Math.min(0,Math.max(ox,oz));
- const keeper=Math.exp(-Math.pow((X-.27)/.115,2)-Math.pow(Z/.28,2));const a=.48*Math.exp(-Math.max(0,dist)/.037)+.11*keeper;const i=(y*512+x)*4;d.data[i]=12;d.data[i+1]=12;d.data[i+2]=10;d.data[i+3]=Math.min(185,Math.round(a*255))
+ const keeper=Math.exp(-Math.pow((X-.27)/.115,2)-Math.pow(Z/.28,2));const a=.48*Math.exp(-Math.max(0,dist)/.037)+.19*keeper;const i=(y*512+x)*4;d.data[i]=12;d.data[i+1]=12;d.data[i+2]=10;d.data[i+3]=Math.min(185,Math.round(a*255))
  }c.putImageData(d,0,0)}));
  const strapContact=top(planner,1.72,.76,.5265,mat({map:strapAO,transparent:true,depthWrite:false,roughness:1,envMapIntensity:0}),1.01,-.03);strapContact.castShadow=false;strapContact.receiveShadow=false;
  slab(strap,1.48,.49,.075,0,strapMat,.23);
- const strapStitches=tex(art(512,192,c=>{c.setLineDash([5,4]);c.strokeStyle="#181813";c.lineWidth=4.8;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke();c.strokeStyle="#b1a797";c.lineWidth=2.3;c.beginPath();c.roundRect(12,12,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
+ const strapStitches=tex(art(512,192,c=>{c.setLineDash([5,4]);c.strokeStyle="#181813";c.lineWidth=4.8;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke();c.strokeStyle="#b1a797";c.lineWidth=2.8;c.beginPath();c.roundRect(12,12,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
  // The loop has two legs and a raised bridge, rather than a solid black rectangle.
- for(const z of [-.278,.278])mesh(new T.BoxGeometry(.17,.13,.085),leather,1.28,.60,z,planner);
- mesh(rounded(.17,.64,.045,.065),leather,1.28,.685,0,planner);
+ const keeperMaterial=mat({color:"#41413e",roughness:.82,clearcoat:.045,clearcoatRoughness:.72,envMapIntensity:1.12});
+ for(const z of [-.278,.278])mesh(new T.BoxGeometry(.17,.13,.085),keeperMaterial,1.28,.60,z,planner);
+ mesh(rounded(.17,.64,.045,.065),keeperMaterial,1.28,.685,0,planner);
  const deli=tex(art(256,96,c=>{c.fillStyle="#b9bab1";c.fillRect(0,0,256,96);c.fillStyle="#30332e";c.font="bold 60px Arial";c.textAlign="center";c.textBaseline="middle";c.fillText("deli",128,48)}));
  mesh(rounded(.51,.19,.045,.025),metalEdge,1.04,.526,1.59,planner);
  top(planner,.48,.165,.552,mat({map:deli,metalness:.30,roughness:.46}),1.04,1.59).castShadow=false;
@@ -165,7 +180,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const pgeo=new T.PlaneGeometry(4.58,3.28,64,46);pgeo.rotateX(-Math.PI/2);const pos=pgeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,.008+.26*Math.pow(Math.max(0,(x-.35)/1.94),2.2)*Math.pow(Math.max(0,(z+.35)/1.99),1.85))}pgeo.computeVertexNormals();
  // No repeating bump lattice on the sheet: fine random albedo fibres remain.
  const paperRelief=tex(art(1536,1080,c=>{c.drawImage(blank,0,0)}));paperRelief.colorSpace=T.NoColorSpace;paperRelief.anisotropy=renderer.capabilities.getMaxAnisotropy();
- const paperMesh=mesh(pgeo,mat({map:paperTex,bumpMap:paperRelief,bumpScale:.0008,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
+ const paperMesh=mesh(pgeo,mat({map:paperTex,bumpMap:paperRelief,bumpScale:.00055,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
  // Contact occlusion under the existing curved sheet; radius grows only under the lifted corner.
  const paperAO=tex(art(768,552,c=>{const im=c.createImageData(768,552);for(let y=0;y<552;y++)for(let x=0;x<768;x++){
   const X=(x/767-.5)*4.95,Z=(y/551-.5)*3.56;
@@ -183,7 +198,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const markerMat=mat({color:"#111312",roughness:.25,clearcoat:.58,clearcoatRoughness:.18,envMapIntensity:1.38});const label=tex(art(512,1024,c=>{c.fillStyle="#151716";c.fillRect(0,0,512,1024);c.save();c.translate(265,512);c.rotate(-Math.PI/2);c.textAlign="center";c.fillStyle="#c9c9c4";c.font="bold 65px Arial";c.fillText("Berol",0,-8);c.font="34px Arial";c.fillText("Colour Broad",0,38);c.restore()}));
  rod(.10,.10,2.22,0,mat({map:label,roughness:.25,clearcoat:.55,clearcoatRoughness:.19,envMapIntensity:1.38}));rod(.105,.105,.25,1.23,markerMat);rod(.10,.065,.22,-1.20,markerMat);rod(.055,.025,.16,-1.39,dark);
  // Three books, separate volumes, no duplicate yellow project card.
- const stack=group(3.72,-2.70,-.03);contact(stack,3.5,2.6,.77);
+ const stack=group(2.25,-2.58,-.03);contact(stack,3.5,2.6,.77);
  const books=[{title:"The Psychology of Money",author:"Morgan Housel",w:2.8,d:1.91,h:.35,color:"#e1d9c6",ink:"#314a3d",id:"housel"},{title:"Origin",author:"Dan Brown",w:2.7,d:1.82,h:.49,color:"#35332e",ink:"#ece3cf",id:"brown"},{title:"Escape from Freedom",author:"Erich Fromm",w:2.62,d:1.77,h:.36,color:"#ded5c3",ink:"#302d27",id:"fromm"}];let y=.015;
  for(const b of books){const g=new T.Group();g.position.y=y;stack.add(g);const binding=mat({color:b.color,roughness:.8});slab(g,b.w,b.d,.045,0,binding,.025);slab(g,b.w-.09,b.d-.08,b.h-.075,.05,pages,.025);slab(g,b.w,b.d,.045,b.h,binding,.025);
  const spine=tex(art(1024,160,c=>{c.fillStyle=b.color;c.fillRect(0,0,1024,160);c.fillStyle=b.ink;c.font="58px Georgia";c.fillText(b.title,36,97);c.font="27px Georgia";c.textAlign="right";c.fillText(b.author,990,144)}));mesh(new T.PlaneGeometry(b.w-.02,b.h),mat({map:spine,roughness:.85}),0,b.h/2+.03,b.d/2+.025,g);
@@ -191,7 +206,15 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  load("/api/desk-cover/"+b.id,t=>{front.map=t;front.color.set("#ffffff");front.needsUpdate=true});y+=b.h+.085}
  const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
  await Promise.all(pending);
- if(leatherPhoto){strapMat.bumpMap=leatherPhoto;strapMat.bumpScale=.0032;strapMat.needsUpdate=true}
+ if(leatherPhoto){
+  const source=leatherPhoto.image;
+  const coverMaps=leatherMaps(source,1.65,4.8,51);
+  Object.assign(leather,coverMaps,{roughness:.93,bumpScale:.0055});leather.color.set("#ffffff");leather.needsUpdate=true;
+  const strapMaps=leatherMaps(source,1,1,58,true);
+  Object.assign(strapMat,strapMaps,{bumpScale:.0045});strapMat.color.set("#ffffff");strapMat.needsUpdate=true;
+  const keeperMaps=leatherMaps(source,.25,.7,52);
+  Object.assign(keeperMaterial,keeperMaps,{bumpScale:.0036});keeperMaterial.color.set("#ffffff");keeperMaterial.needsUpdate=true
+ }
  // Static desk geometry, lighting and exact shadow map stay unchanged.
  scene.updateMatrixWorld(true);
  // Batch only opaque meshes with identical material, shadow flags and vertex attributes.
