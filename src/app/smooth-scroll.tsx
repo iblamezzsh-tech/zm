@@ -15,7 +15,7 @@ export default function SmoothScroll(){
    if(!query.matches||getMotionTier()==="lite"||getMotionTier()==="reduced")return;
    const home=pathname==="/";
    if(home&&!matchMedia("(min-width:900px) and (min-height:500px)").matches)return;
-   instance=new Lenis({autoRaf:true,smoothWheel:true,syncTouch:false,lerp:home?.15:.105,wheelMultiplier:1,anchors:false,virtualScroll:({event})=>{if(!home)return true;const track=document.querySelector<HTMLElement>(".zm-portrait-desk-track[data-native-ink=true]");if(!track||!(event instanceof WheelEvent)||event.ctrlKey)return false;const r=track.getBoundingClientRect(),travel=Math.max(1,r.height-innerHeight),p=-r.top/travel;return p>=-.01&&p<.40},prevent:node=>!!node.closest("dialog, [data-lenis-prevent]")});
+   instance=new Lenis({autoRaf:true,smoothWheel:true,syncTouch:false,lerp:home?.15:.105,wheelMultiplier:1,anchors:false,virtualScroll:({event})=>{if(!home)return true;const track=document.querySelector<HTMLElement>(".zm-portrait-desk-track[data-native-ink=true]");if(!track||!(event instanceof WheelEvent)||event.ctrlKey)return false;const r=track.getBoundingClientRect(),travel=Math.max(1,r.height-innerHeight),p=-r.top/travel;if(p>=-.01&&p<.40&&event.deltaY>0){const opening=track.querySelector<HTMLElement>("#film-present");if(opening&&opening.dataset.inkTravel!=="true")opening.dataset.inkTravel="true"}return p>=-.01&&p<.40},prevent:node=>!!node.closest("dialog, [data-lenis-prevent]")});
    setScrollEngine(instance);instance.on("scroll",requestMotionFrame);
   }
   function click(e:MouseEvent){

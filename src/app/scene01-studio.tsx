@@ -23,7 +23,7 @@ export default function Scene01Studio(){
   const moveX=gsap.quickTo(camera,"x",{duration:.68,ease:"power3.out",onUpdate:draw});
   const moveY=gsap.quickTo(camera,"y",{duration:.68,ease:"power3.out",onUpdate:draw});
   function draw(){stage!.style.setProperty("--studio-pointer-x",camera.x.toFixed(2)+"px");stage!.style.setProperty("--studio-pointer-y",camera.y.toFixed(2)+"px");layer!.style.setProperty("--studio-light-x",(-camera.x*2.7).toFixed(2)+"px");layer!.style.setProperty("--studio-light-y",(-camera.y*2.7).toFixed(2)+"px")}
-  function permitted(){const tier=getNodeMotionTier(stage);return !disposed&&visible&&!document.hidden&&!reduced.matches&&tier!=="lite"&&tier!=="reduced"&&section!.dataset.creditStage!=="true"}
+  function permitted(){const tier=getNodeMotionTier(stage);return !disposed&&visible&&!document.hidden&&!reduced.matches&&tier!=="lite"&&tier!=="reduced"&&section!.dataset.creditStage!=="true"&&section!.dataset.inkTravel!=="true"}
   function stop(){
    moveX.tween.pause();moveY.tween.pause();running=false;
    layer!.dataset.running="false";stage!.dataset.studioPaused="true";delete stage!.dataset.studioFocus;
@@ -31,6 +31,7 @@ export default function Scene01Studio(){
    camera.x=camera.y=0;draw();
   }
   function sync(){
+   if(section!.dataset.inkTravel==="true"){moveX.tween.pause();moveY.tween.pause();running=false;return}
    if(!permitted()){stop();return}
    if(running)return;
    running=true;layer!.dataset.running="true";
@@ -46,7 +47,7 @@ export default function Scene01Studio(){
   function leave(){delete stage!.dataset.studioFocus;if(running){moveX(0);moveY(0)}else{camera.x=camera.y=0;draw()}}
   const ro=new ResizeObserver(()=>{rect=stage.getBoundingClientRect()});ro.observe(stage);
   const io=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()},{threshold:.04});io.observe(stage);
-  const mo=new MutationObserver(sync);mo.observe(section,{attributes:true,attributeFilter:["data-credit-stage","data-scene-tier"]});
+  const mo=new MutationObserver(sync);mo.observe(section,{attributes:true,attributeFilter:["data-credit-stage","data-scene-tier","data-ink-travel"]});
   stage.addEventListener("pointermove",move,opts);stage.addEventListener("pointerleave",leave,opts);stage.addEventListener("pointerenter",()=>{rect=stage.getBoundingClientRect()},opts);
   document.addEventListener("visibilitychange",sync,opts);reduced.addEventListener("change",sync,opts);fine.addEventListener("change",sync,opts);
   window.addEventListener(motionQualityEvent,sync,opts);window.addEventListener(sceneQualityEvent,sync,opts);

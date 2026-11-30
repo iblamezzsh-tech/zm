@@ -74,7 +74,7 @@ export default function PaperFlow(){
   initTex(gl.TEXTURE0,map,"u_map");initTex(gl.TEXTURE1,ink,"u_ink");
   const image=new Image();let loaded=false,lost=false,disposed=false,visible=false,raf=0,last=0,t=0,lastDraw=0,rect=stage.getBoundingClientRect(),x=.5,y=.5,tx=.5,ty=.5,a=0,ta=0,dirty=true,hadInk=false;
   let uploadedW=1,uploadedH=1;
-  const permit=()=>!disposed&&!lost&&loaded&&visible&&!document.hidden&&!reduced.matches&&desktop.matches&&getNodeMotionTier(stage)==="cinematic"&&opening.dataset.creditStage!=="true";
+  const permit=()=>!disposed&&!lost&&loaded&&visible&&!document.hidden&&!reduced.matches&&desktop.matches&&getNodeMotionTier(stage)==="cinematic"&&opening.dataset.creditStage!=="true"&&opening.dataset.inkTravel!=="true";
   function resize(){rect=stage!.getBoundingClientRect();const w=stage!.clientWidth,h=stage!.clientHeight;if(!w||!h)return;
    const d=Math.min(devicePixelRatio||1,1.2,Math.sqrt(1250000/(w*h)));
    canvas!.width=Math.max(1,Math.round(w*d));canvas!.height=Math.max(1,Math.round(h*d));
@@ -95,7 +95,7 @@ export default function PaperFlow(){
    }else gl!.texSubImage2D(gl!.TEXTURE_2D,0,0,0,width,height,gl!.RGBA,gl!.UNSIGNED_BYTE,data);
    gl!.uniform2f(texel,1/width,1/height);hadInk=true;dirty=false;
   }
-  function tick(now:number){raf=0;if(!permit()){stop();return}
+  function tick(now:number){raf=0;if(opening?.dataset.inkTravel==="true"){last=0;return}if(!permit()){stop();return}
    const dt=last?Math.min(.05,(now-last)/1000):1/60;last=now;t+=dt;
    const k=1-Math.exp(-dt*7);x+=(tx-x)*k;y+=(ty-y)*k;a+=(ta-a)*k;
    if(now-lastDraw>=1000/(hadInk||dirty||a>.02?60:30)-1||!lastDraw){
@@ -107,12 +107,12 @@ export default function PaperFlow(){
    }raf=requestAnimationFrame(tick)
   }
   function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=0;lastDraw=0;ta=a=0;dirty=true;delete canvas!.dataset.ready;delete canvas!.dataset.ink}
-  function sync(){if(permit()){if(!raf)raf=requestAnimationFrame(tick)}else stop()}
+  function sync(){if(opening?.dataset.inkTravel==="true"){if(raf)cancelAnimationFrame(raf);raf=0;last=0;return}if(permit()){if(!raf)raf=requestAnimationFrame(tick)}else stop()}
   function move(e:PointerEvent){if(!permit()||e.pointerType!=="mouse")return;tx=Math.max(0,Math.min(1,(e.clientX-rect.left)/Math.max(1,rect.width)));ty=Math.max(0,Math.min(1,(e.clientY-rect.top)/Math.max(1,rect.height)));ta=1}
   const ac=new AbortController(),opts={signal:ac.signal,passive:true};
   const ro=new ResizeObserver(()=>{resize();sync()});ro.observe(stage);
   const io=new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync()},{threshold:.03});io.observe(stage);
-  const mo=new MutationObserver(sync);mo.observe(opening,{attributes:true,attributeFilter:["data-credit-stage","data-scene-tier"]});
+  const mo=new MutationObserver(sync);mo.observe(opening,{attributes:true,attributeFilter:["data-credit-stage","data-scene-tier","data-ink-travel"]});
   stage.addEventListener("zm-studio-ink-frame",()=>{dirty=true},opts);
   stage.addEventListener("pointermove",move,opts);stage.addEventListener("pointerenter",()=>{rect=stage.getBoundingClientRect()},opts);stage.addEventListener("pointerleave",()=>{ta=0},opts);
   window.addEventListener(motionQualityEvent,sync,opts);window.addEventListener(sceneQualityEvent,sync,opts);document.addEventListener("visibilitychange",sync,opts);desktop.addEventListener("change",sync,opts);reduced.addEventListener("change",sync,opts);

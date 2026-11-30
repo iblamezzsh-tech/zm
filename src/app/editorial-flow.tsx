@@ -158,6 +158,8 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    // The hero is fully settled during the registered macro. No unrelated layout or motion work on these frames.
    const macroTrack=phase0&&cinema&&journey?.querySelector<HTMLElement>("#founders-desk[data-macro-ready=true]");
    const macroP=macroTrack&&journey?clamp(-journey.getBoundingClientRect().top/Math.max(1,journey.offsetHeight-h)):-1;
+   const opening=journey?.querySelector<HTMLElement>("#film-present");
+   if(opening){const active=macroP>.001;if(active&&opening.dataset.inkTravel!=="true")opening.dataset.inkTravel="true";else if(!active&&opening.dataset.inkTravel==="true")delete opening.dataset.inkTravel}
    const macroHold=macroP>=.20&&macroP<=.36;
    if(macroHold&&macroSettled&&!metricsDirty&&metricsWidth===w&&metricsHeight===h)return;
    macroSettled=macroHold;

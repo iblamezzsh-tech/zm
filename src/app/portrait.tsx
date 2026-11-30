@@ -61,7 +61,7 @@ export default function Portrait({refined=false}:{refined?:boolean}={}) {
     let targetX=0,targetY=0,dx=0,dy=0;
     let imageData:ImageData|null=null;
     let hadInk=false,paintedLook=-1;
-    const canMove=()=>getNodeMotionTier(area)!=="lite"&&getNodeMotionTier(area)!=="reduced"&&(!mobile||getNodeMotionTier(area)==="cinematic")&&loaded&&visible&&!motion.matches&&!document.hidden&&opening?.dataset.creditStage!=="true";
+    const canMove=()=>getNodeMotionTier(area)!=="lite"&&getNodeMotionTier(area)!=="reduced"&&(!mobile||getNodeMotionTier(area)==="cinematic")&&loaded&&visible&&!motion.matches&&!document.hidden&&opening?.dataset.creditStage!=="true"&&opening?.dataset.inkTravel!=="true";
     function paint(){
       if(!loaded||!ctx||!maskCtx||!output||!attire||!imageData)return;
       const w=canvasW,h=canvasH;
@@ -128,6 +128,8 @@ export default function Portrait({refined=false}:{refined?:boolean}={}) {
     }
     function sync(){
       if(!alive)return;
+      // Keep the last full-quality portrait frame during the signature journey.
+      if(opening?.dataset.inkTravel==="true"){if(raf)cancelAnimationFrame(raf);raf=0;last=0;lastPoint=null;return}
       if(canMove()){if(!raf){last=0;acc=0;area!.dataset.studioInk="active";raf=requestAnimationFrame(frame)}}
       else{if(raf)cancelAnimationFrame(raf);raf=0;last=0;acc=0;targetX=targetY=dx=dy=0;lastPoint=null;idleMix=0;lastPaint=0;lookMix=mobile&&lookTarget.current?1:0;depth();field.clear();if(refined){heroMaskFrames.delete(area!);hadInk=false;paintedLook=-1;area!.dataset.studioInk="idle";area!.dispatchEvent(new Event("zm-studio-ink-frame"))}if(getNodeMotionTier(area)==="lite"||getNodeMotionTier(area)==="reduced"||(mobile&&getNodeMotionTier(area)!=="cinematic")){ctx!.clearRect(0,0,output!.width,output!.height);lastFull=false}else paint()}
     }
@@ -171,7 +173,7 @@ export default function Portrait({refined=false}:{refined?:boolean}={}) {
       if(refined)sync();
     }
     function qualityChanged(){resize();sync()}
-    function refresh(){if(mobile){lastScroll=performance.now();return}if(visible&&opening?.dataset.creditStage!=="true")bounds=area!.getBoundingClientRect()}
+    function refresh(){if(opening?.dataset.inkTravel==="true")return;if(mobile){lastScroll=performance.now();return}if(visible&&opening?.dataset.creditStage!=="true")bounds=area!.getBoundingClientRect()}
     function track(e:PointerEvent){
       if(getNodeMotionTier(area)==="lite"||getNodeMotionTier(area)==="reduced"||mobile||e.pointerType!=="mouse"&&pointer!==e.pointerId)return;
       lastInput=age;
@@ -192,14 +194,14 @@ export default function Portrait({refined=false}:{refined?:boolean}={}) {
       }else{field.clear();field.splat(x,y,prev?.x??x-.012,prev?.y??y,1);paint()}
     }
     function enter(e:PointerEvent){refresh();track(e)}
-    function leave(){lastPoint=null;targetX=targetY=0;if(!canMove()){field.clear();paint()}}
+    function leave(){lastPoint=null;targetX=targetY=0;if(opening?.dataset.inkTravel==="true")return;if(!canMove()){field.clear();paint()}}
     function down(e:PointerEvent){if(mobile||!e.isPrimary||e.pointerType==="mouse"||(e.target instanceof Element&&e.target.closest("a,button")))return;pointer=e.pointerId;area!.setPointerCapture(e.pointerId);enter(e)}
     function up(e:PointerEvent){if(e.pointerId===pointer){pointer=null;leave()}}
     const controller=new AbortController(),options={signal:controller.signal,passive:true};
     const ro=new ResizeObserver(resize);
     const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??false;sync()},{threshold:.03});
     const creditObserver=new MutationObserver(sync);
-    if(opening)creditObserver.observe(opening,{attributes:true,attributeFilter:["data-credit-stage"]});
+    if(opening)creditObserver.observe(opening,{attributes:true,attributeFilter:["data-credit-stage","data-ink-travel"]});
     // Geometry must also work if the optional graduation layer fails.
     resize();ro.observe(area);const brand=area.querySelector<HTMLElement>(".zm-hero-brand");if(brand)ro.observe(brand);
     io.observe(area);
