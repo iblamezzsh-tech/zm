@@ -16,23 +16,39 @@ function rounded(w:number,d:number,r:number,h:number){
  for(let i=0;i<pos.count;i++){if(Math.abs(n.getY(i))>.66)uv.setXY(i,pos.getX(i)/w+.5,.5-pos.getZ(i)/d);else uv.setXY(i,Math.abs(n.getX(i))>.7?pos.getZ(i)/d+.5:pos.getX(i)/w+.5,pos.getY(i)/h)}uv.needsUpdate=true;return g
 }
 export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>void):Promise<DeskWorldRenderer>{
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.93;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.96;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  const scene=new T.Scene();scene.background=new T.Color("#665c52");const camera=new T.PerspectiveCamera(44,1,.1,150);
  // A static neutral interior with broad, indirect window reflection.
  const room=new T.Scene();room.background=new T.Color("#77756f");
  const roomBox=new T.Mesh(new T.BoxGeometry(30,22,26),new T.MeshBasicMaterial({color:"#8b8880",side:T.BackSide}));roomBox.position.y=4;room.add(roomBox);
  function card(x:number,y:number,z:number,w:number,h:number,rgb:RGB){const a=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(...rgb),toneMapped:false}));a.position.set(x,y,z);a.lookAt(0,0,0);room.add(a)}
  // A single large window, with a soft falloff in the reflection map.
- const windowMap=art(256,384,c=>{c.fillStyle="#000000";c.fillRect(0,0,256,384);const g=c.createRadialGradient(128,192,72,128,192,228);g.addColorStop(0,"#ffffff");g.addColorStop(.6,"#f5f1eb");g.addColorStop(1,"#000000");c.fillStyle=g;c.fillRect(0,0,256,384)});
- const windowCard=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({map:windowMap,color:new T.Color(5.9,5.72,5.48),toneMapped:false}));windowCard.position.set(-6.8,9.0,-3.9);windowCard.lookAt(0,0,.5);room.add(windowCard);
+ const daylight=[-5.8,8.8,-7.2] as const;
+ const windowMap=art(256,384,c=>{const d=c.createImageData(256,384);const ease=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};for(let y=0;y<384;y++)for(let x=0;x<256;x++){const u=(x/255-.5)*2,v=(y/383-.5)*2;const e=ease((1-Math.abs(u))/.23)*ease((1-Math.abs(v))/.19),i=(y*256+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=Math.round(255*e);d.data[i+3]=255}c.putImageData(d,0,0)});
+ const windowCard=new T.Mesh(new T.PlaneGeometry(5.8,8.5),new T.MeshBasicMaterial({map:windowMap,color:new T.Color(6.7,6.40,5.88),toneMapped:false}));windowCard.position.set(...daylight);windowCard.lookAt(0,0,.5);room.add(windowCard);
  card(6,4,-4,7,5,[.40,.43,.45]);card(0,-3,5,12,8,[.12,.11,.10]);
  await prepareSlice();
- const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.012,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.58;windowMap.dispose();room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
- const ambient=new T.HemisphereLight("#e9e7e1","#514a44",.20);scene.add(ambient);
- const light=new T.DirectionalLight("#fff4e5",2.85);light.position.set(-6.8,9.0,-3.9);light.target.position.set(0,0,.4);light.castShadow=true;light.shadow.mapSize.set(2048,2048);Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.3,far:30});light.shadow.normalBias=.003;light.shadow.bias=-.000075;light.shadow.radius=5;scene.add(light,light.target);
- const fill=new T.DirectionalLight("#e0e2e4",.26);fill.position.set(6,5,-5);scene.add(fill);
+ const pmrem=new T.PMREMGenerator(renderer);const environment=pmrem.fromScene(room,.012,.1,60);scene.environment=environment.texture;scene.environmentIntensity=.43;windowMap.dispose();room.traverse((o:any)=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});pmrem.dispose();
+ const ambient=new T.HemisphereLight("#eee9df","#514a44",.32);scene.add(ambient);
+ // The window's soft penumbra is a world-space projected light, never a screen overlay.
+ // The aperture falls obliquely across the tabletop and stays fixed as the camera moves.
+ const light=new T.SpotLight("#fff0d8",520,0,.74,.25,2);
+ light.position.set(...daylight);light.target.position.set(-.8,0,1.6);
+ light.castShadow=true;light.shadow.mapSize.set(2048,2048);
+ light.shadow.camera.near=.5;light.shadow.camera.far=35;light.shadow.normalBias=.002;light.shadow.bias=-.000085;light.shadow.radius=4;
+ const aperture=art(512,512,c=>{const d=c.createImageData(512,512);const smooth=(v:number)=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+  const u=(x/511-.5)*2,v=(y/511-.5)*2,across=u-.28*v-.042;
+  const band=smooth((across+.125)/.045)*smooth((.112-across)/.055);
+  const broad=smooth((1-Math.abs(v))/.24);
+  const gain=.18+.82*band*broad;
+  const i=(y*512+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=Math.round(255*gain);d.data[i+3]=255
+ }c.putImageData(d,0,0)});aperture.colorSpace=T.NoColorSpace;light.map=aperture;
+ scene.add(light,light.target);
+ // Diffuse indirect bounce from that same opening, no second opposing key.
+ const bounce=new T.DirectionalLight("#eee7da",.64);bounce.position.set(...daylight);scene.add(bounce);
+ const fill=new T.DirectionalLight("#e0e2e4",.24);fill.position.set(6,5,-5);scene.add(fill);
 
- const textures:any[]=[];const materials:any[]=[];const geometries:any[]=[];let disposed=false;
+ const textures:any[]=[aperture];const materials:any[]=[];const geometries:any[]=[];let disposed=false;
  const mat=(o:any)=>{const m=new T.MeshPhysicalMaterial(o);materials.push(m);return m};
  const tex=(t:any)=>{textures.push(t);return t};
  const loader=new T.TextureLoader();
@@ -54,12 +70,12 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const fine=tex(art(1024,1024,c=>{noise(c,1024,1024,[128,128,128],25);c.strokeStyle="#a0a0a033";c.lineWidth=.8;for(let y=7;y<1024;y+=11)for(let x=0;x<1024;x+=19){c.beginPath();c.moveTo(x,y);c.lineTo(x+5,y+2*Math.sin(x+y));c.stroke()}}));fine.colorSpace=T.NoColorSpace;
  await prepareSlice();
  const leatherGrain=tex(art(768,768,c=>{noise(c,768,768,[140,140,140],8);let seed=2389;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=-4;y<770;y+=7)for(let x=-4;x<770;x+=7){const X=x+rand()*5,Y=y+rand()*5;c.strokeStyle="rgba(70,70,70,.38)";c.lineWidth=.65;c.beginPath();c.ellipse(X,Y,2.7+rand()*1.4,1.3+rand()*1.6,rand()*3.1,0,Math.PI*1.8);c.stroke();c.strokeStyle="rgba(205,205,205,.22)";c.beginPath();c.ellipse(X-.5,Y-.6,2.4,1.2,rand()*2,0,Math.PI);c.stroke()}}));leatherGrain.colorSpace=T.NoColorSpace;
- const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.30,anisotropy:.46,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.30});
+ const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.235,anisotropy:.35,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.48});
  const metalEdge=mat({color:"#a7a9a8",metalness:.88,roughness:.24,envMapIntensity:1.28});
  const dark=mat({color:"#242725",roughness:.68});
- const leather=mat({color:"#313332",roughness:.70,clearcoat:.08,clearcoatRoughness:.74,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:.86});
+ const leather=mat({color:"#313332",roughness:.63,clearcoat:.075,clearcoatRoughness:.62,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:.86});
  let leatherPhoto:any=null;
- load("/desk-assets/leather-grain-v2.webp",t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3.2,5.0);t.anisotropy=renderer.capabilities.getMaxAnisotropy();leatherPhoto=t;leather.map=t;leather.color.set("#ffffff");leather.bumpMap=t;leather.bumpScale=.0016;leather.needsUpdate=true});
+ load("/desk-assets/leather-grain-v2.webp",t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3.2,5.0);t.anisotropy=renderer.capabilities.getMaxAnisotropy();leatherPhoto=t;leather.map=t;leather.color.set("#ffffff");leather.bumpMap=t;leather.bumpScale=.0042;leather.needsUpdate=true});
  const edges=tex(art(768,192,c=>{noise(c,768,192,[195,180,153],12);for(let y=2;y<192;y+=3){c.fillStyle="rgba(78,64,51,.20)";c.fillRect(0,y,768,.65)}}));
  const pages=mat({map:edges,roughness:.96,bumpMap:fine,bumpScale:.003,envMapIntensity:.23});
 
@@ -84,18 +100,18 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   c.fill(new Path2D("M224 59 L264 59 L232 169 L255 166 Q292 159 289 190 L255 316 L218 321 L249 203 L225 205 L187 320 L151 325 Z"));
   c.fill(new Path2D("M331 157 L399 149 Q429 147 425 172 L397 283 Q392 298 375 301 L329 306 L290 411 L254 412 Z M359 174 L329 284 L350 282 Q359 280 362 270 L391 170 Z"),"evenodd");
   c.restore()}));logo.anisotropy=renderer.capabilities.getMaxAnisotropy();
- const hp=top(laptop,.76,.76,.309,mat({map:logo,transparent:true,depthWrite:false,metalness:.92,roughness:.35,envMapIntensity:1.25}),0,0);hp.castShadow=false;
+ const hp=top(laptop,.76,.76,.309,mat({map:logo,transparent:true,depthWrite:false,metalness:.96,roughness:.21,envMapIntensity:1.45}),0,0);hp.castShadow=false;
  const stickerMat=mat({color:"#f4f1e9",roughness:.92,metalness:0,envMapIntensity:.3});
  const sticker=top(laptop,1.68,.60,.3095,stickerMat,1.95,-1.37);sticker.castShadow=false;
  load("/desk-assets/penn-desktop.webp",t=>{stickerMat.map=t;stickerMat.needsUpdate=true});
  const planner=group(3.32,.82,.065);contact(planner,3.65,4.75,.78);
  slab(planner,3.08,3.95,.083,.026,leather,.11);slab(planner,2.84,3.73,.31,.109,pages,.065);slab(planner,3.08,3.95,.105,.419,leather,.11);
  mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
- const cover=tex(art(768,960,c=>{c.strokeStyle="#8c8b7f";c.lineWidth=1.6;c.setLineDash([6,5]);c.beginPath();c.roundRect(15,15,738,930,23);c.stroke()}));
+ const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#a5a095";c.lineWidth=1.7;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
  const stitch=top(planner,3.0,3.87,.526,mat({map:cover,transparent:true,depthWrite:false,roughness:.94}));stitch.castShadow=false;
- const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#3d3f3c",roughness:.62,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.10,clearcoatRoughness:.69,envMapIntensity:.91});
+ const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#444643",roughness:.56,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.08,clearcoatRoughness:.61,envMapIntensity:.91});
  slab(strap,1.48,.49,.075,0,strapMat,.23);
- const strapStitches=tex(art(512,192,c=>{c.strokeStyle="#8f8b7e";c.setLineDash([5,4]);c.lineWidth=1.4;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
+ const strapStitches=tex(art(512,192,c=>{c.strokeStyle="#a19b8c";c.setLineDash([5,4]);c.lineWidth=2.0;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
  // The loop has two legs and a raised bridge, rather than a solid black rectangle.
  for(const z of [-.278,.278])mesh(new T.BoxGeometry(.17,.13,.085),leather,1.28,.60,z,planner);
  mesh(rounded(.17,.64,.045,.065),leather,1.28,.685,0,planner);
@@ -105,14 +121,34 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
 
  const paper=group(-.88,2.31,.12);
  await prepareSlice();
- const paperCanvas=document.createElement("canvas");paperCanvas.width=1536;paperCanvas.height=1080;const pc=paperCanvas.getContext("2d")!;noise(pc,1536,1080,[228,217,195],8,false);
+ const paperCanvas=document.createElement("canvas");paperCanvas.width=1536;paperCanvas.height=1080;const pc=paperCanvas.getContext("2d")!;noise(pc,1536,1080,[228,216,194],15,false);
+ const paperPulp=art(384,270,c=>noise(c,384,270,[128,128,128],43,false));paperPulp.colorSpace=T.NoColorSpace;
+ const pulp=paperPulp.image;pc.save();pc.globalCompositeOperation="soft-light";pc.globalAlpha=.40;pc.imageSmoothingEnabled=true;pc.drawImage(pulp,0,0,1536,1080);pc.restore();paperPulp.dispose();
+ // Delit sample from the unmarked reference paper. Quilting uses independent orientations
+ // and a feathered overlap, preserving fine photographic fibres with no visible repeat.
+ try{
+  const sample=await imageAsset("/desk-assets/paper-fiber.webp");
+  const quilt=document.createElement("canvas");quilt.width=1536;quilt.height=1080;const qc=quilt.getContext("2d")!;
+  qc.fillStyle="#808080";qc.fillRect(0,0,1536,1080);
+  let state=17281;const r=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296};
+  const tile=document.createElement("canvas");tile.width=160;tile.height=128;const tc=tile.getContext("2d")!;
+  for(let y=-32;y<1120;y+=96)for(let x=-32;x<1580;x+=128){
+   tc.clearRect(0,0,160,128);tc.save();tc.translate(80,64);tc.scale(r()<.5?-1:1,r()<.5?-1:1);
+   tc.drawImage(sample,Math.floor(r()*(sample.width-160)),Math.floor(r()*(sample.height-128)),160,128,-80,-64,160,128);tc.restore();
+   tc.globalCompositeOperation="destination-in";const gx=tc.createLinearGradient(0,0,160,0);gx.addColorStop(0,"transparent");gx.addColorStop(.20,"#fff");gx.addColorStop(.8,"#fff");gx.addColorStop(1,"transparent");tc.fillStyle=gx;tc.fillRect(0,0,160,128);
+   const gy=tc.createLinearGradient(0,0,0,128);gy.addColorStop(0,"transparent");gy.addColorStop(.25,"#fff");gy.addColorStop(.75,"#fff");gy.addColorStop(1,"transparent");tc.fillStyle=gy;tc.fillRect(0,0,160,128);tc.globalCompositeOperation="source-over";
+   qc.drawImage(tile,x,y)
+  }
+  pc.save();pc.globalCompositeOperation="soft-light";pc.globalAlpha=.86;pc.drawImage(quilt,0,0);pc.restore()
+ }catch{/* The non-repeating procedural fibres remain as a resilient fallback. */}
  // Fine paper fibres and slight material-scale tonal variation; no painted lighting.
- let fibreSeed=72931;const fr=()=>{fibreSeed=(Math.imul(fibreSeed,1664525)+1013904223)>>>0;return fibreSeed/4294967296};for(let i=0;i<16000;i++){const x=fr()*1536,y=fr()*1080;pc.strokeStyle=i%2?"rgba(87,71,49,.033)":"rgba(255,250,234,.095)";pc.lineWidth=.6+fr()*.65;pc.beginPath();pc.moveTo(x,y);pc.lineTo(x+1.4+fr()*4,y+(fr()-.5)*4);pc.stroke()}
+ let fibreSeed=72931;const fr=()=>{fibreSeed=(Math.imul(fibreSeed,1664525)+1013904223)>>>0;return fibreSeed/4294967296};for(let i=0;i<24000;i++){const x=fr()*1536,y=fr()*1080;pc.strokeStyle=i%2?"rgba(87,71,49,.070)":"rgba(255,250,234,.15)";pc.lineWidth=.6+fr()*.65;pc.beginPath();pc.moveTo(x,y);pc.lineTo(x+1.4+fr()*4,y+(fr()-.5)*4);pc.stroke()}
  const blank=document.createElement("canvas");blank.width=1536;blank.height=1080;blank.getContext("2d")!.drawImage(paperCanvas,0,0);const blankTex=tex(new T.CanvasTexture(blank));blankTex.colorSpace=T.SRGBColorSpace;blankTex.anisotropy=renderer.capabilities.getMaxAnisotropy();blankTex.minFilter=T.LinearMipmapLinearFilter;
  const paperTex=tex(new T.CanvasTexture(paperCanvas));paperTex.colorSpace=T.SRGBColorSpace;paperTex.anisotropy=renderer.capabilities.getMaxAnisotropy();paperTex.minFilter=T.LinearMipmapLinearFilter;
  const pgeo=new T.PlaneGeometry(4.58,3.28,64,46);pgeo.rotateX(-Math.PI/2);const pos=pgeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,.008+.26*Math.pow(Math.max(0,(x-.35)/1.94),2.2)*Math.pow(Math.max(0,(z+.35)/1.99),1.85))}pgeo.computeVertexNormals();
  // No repeating bump lattice on the sheet: fine random albedo fibres remain.
- const paperMesh=mesh(pgeo,mat({map:paperTex,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
+ const paperRelief=tex(art(1536,1080,c=>{c.drawImage(blank,0,0)}));paperRelief.colorSpace=T.NoColorSpace;paperRelief.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const paperMesh=mesh(pgeo,mat({map:paperTex,bumpMap:paperRelief,bumpScale:.0008,roughness:.96,envMapIntensity:.18,side:T.DoubleSide}),0,.009,0,paper);
  // Contact occlusion under the existing curved sheet; radius grows only under the lifted corner.
  const paperAO=tex(art(768,552,c=>{const im=c.createImageData(768,552);for(let y=0;y<552;y++)for(let x=0;x<768;x++){
   const X=(x/767-.5)*4.95,Z=(y/551-.5)*3.56;
@@ -121,7 +157,8 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   const a=.38*Math.exp(-Math.max(0,dist)/(.019+.075*lifted))*(1-.42*lifted);const i=(y*768+x)*4;im.data[i]=27;im.data[i+1]=22;im.data[i+2]=17;im.data[i+3]=Math.round(a*255)
  }c.putImageData(im,0,0)}));const ao=top(paper,4.95,3.56,.001,mat({map:paperAO,transparent:true,depthWrite:false,roughness:1,envMapIntensity:0}));ao.castShadow=false;ao.receiveShadow=false;
 
- let inkReady=false;const signature=new Image();pending.push(new Promise<void>(resolve=>{const timer=setTimeout(()=>{signature.onload=null;resolve()},5000);signature.onload=()=>{clearTimeout(timer);if(!disposed){pc.drawImage(signature,154,300,1228,411);paperTex.needsUpdate=true;inkReady=true}resolve()};signature.onerror=()=>{clearTimeout(timer);resolve()};signature.src="/brand/signature.svg"}));
+ let inkReady=false;const signature=new Image();pending.push(new Promise<void>(resolve=>{const timer=setTimeout(()=>{signature.onload=null;resolve()},5000);signature.onload=()=>{clearTimeout(timer);if(!disposed){const inkCanvas=document.createElement("canvas");inkCanvas.width=1536;inkCanvas.height=1080;const ic=inkCanvas.getContext("2d")!;ic.drawImage(signature,154,300,1228,411);
+ const pixels=ic.getImageData(0,0,1536,1080);let seed=9481;for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=seed/4294967296;pixels.data[i]=25+n*8;pixels.data[i+1]=22+n*7;pixels.data[i+2]=17+n*6;pixels.data[i+3]=Math.round(pixels.data[i+3]*(.975+n*.025))}ic.putImageData(pixels,0,0);pc.drawImage(inkCanvas,0,0);paperTex.needsUpdate=true;inkReady=true}resolve()};signature.onerror=()=>{clearTimeout(timer);resolve()};signature.src="/brand/signature.svg"}));
  // Black Berol broad marker, not the previous ballpoint.
  const marker=group(-2.92,4.28,-1.28);contact(marker,.44,3.6,.84,.03,.03);
  const rod=(r1:number,r2:number,len:number,z:number,m:any)=>{const o=mesh(new T.CylinderGeometry(r1,r2,len,48),m,0,.109,z,marker);o.rotation.x=Math.PI/2;return o};
@@ -137,7 +174,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  load("/api/desk-cover/"+b.id,t=>{front.map=t;front.color.set("#ffffff");front.needsUpdate=true});y+=b.h+.085}
  const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
  await Promise.all(pending);
- if(leatherPhoto){strapMat.bumpMap=leatherPhoto;strapMat.bumpScale=.0018;strapMat.needsUpdate=true}
+ if(leatherPhoto){strapMat.bumpMap=leatherPhoto;strapMat.bumpScale=.0028;strapMat.needsUpdate=true}
  // Static desk geometry, lighting and exact shadow map stay unchanged.
  scene.updateMatrixWorld(true);scene.traverse((node:any)=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false});
  scene.matrixWorldAutoUpdate=false;
@@ -168,7 +205,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:true});const signedCtx=capture(signed);
   const x=Math.max(0,Math.min(signed.width-24,Math.round(anchors[1].x*signed.width/w)-12)),y=Math.max(0,Math.min(signed.height-24,Math.round(anchors[1].y*signed.height/h)-12));
   const pixels=signedCtx.getImageData(x,y,24,24).data;let darkest=0,best=Infinity;for(let i=0;i<pixels.length;i+=4){const l=pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722;if(l<best){best=l;darkest=i}}
-  const inkColor=best<90?rgb(pixels,darkest):"#080706";
+  const inkColor=best<105?rgb(pixels,darkest):"#211c17";
   return {anchors,paperColor,inkColor}
  }
  return {inkReady,projectInk,prepareMacro,draw(p,w,h,low,journey){if(disposed||!gpuAvailable())return false;paint(p,w,h,low,journey);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
