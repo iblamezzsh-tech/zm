@@ -66,7 +66,7 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
 @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-bridge{display:block;opacity:0;will-change:transform,opacity;backface-visibility:hidden;contain:paint}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-macro-blank{visibility:visible!important;opacity:0;will-change:opacity;transform:translateZ(0)}
- main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk:not([data-macro=blank]) .zm-macro-blank{opacity:0!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track:not([data-native-ink=true]) #founders-desk:not([data-macro=blank]) .zm-macro-blank{opacity:0!important}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk[data-macro=blank] .zm-macro-blank{visibility:visible!important}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-macro-signed{will-change:opacity;transform:translateZ(0)}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #film-present .ed-opening-credits::before{will-change:opacity;transform:translateZ(0)}
@@ -80,4 +80,41 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-desk-bridge=register] #founders-desk .zm-desk-world-stage{background:var(--macro-paper-color,#d5cdb9)!important}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-bridge canvas{position:absolute;inset:0;display:block;width:478px;height:160px;visibility:visible!important;pointer-events:none;transform:translateZ(0)}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-gold{opacity:1}
+}
+
+/* Native scroll-driven transforms; no layout animation of width/right/bottom. */
+@supports (animation-timeline: view()) and (animation-range: contain 20% contain 35%){
+ @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true]{view-timeline-name:--zm-desk-scroll;view-timeline-axis:block;view-timeline-inset:0}
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature{
+   right:var(--ink-start-right);bottom:var(--ink-start-bottom);width:var(--ink-start-w);transform-origin:center;will-change:transform;
+   animation:zm-native-hero-sign auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 3.2% contain 16%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature .signature{
+   animation:zm-native-hero-rotate auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 3.2% contain 16%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present .ed-opening-credits::before{
+   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 14.5% contain 20%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-bridge{
+   animation:zm-native-ink-move auto cubic-bezier(.42,0,.58,1) both,zm-native-ink-visible auto steps(1,end) both;
+   animation-timeline:--zm-desk-scroll,--zm-desk-scroll;animation-range:contain 20% contain 35%,contain 0% contain 100%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-tone{
+   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 20% contain 35%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-macro-blank{
+   visibility:visible!important;animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 20% contain 34%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-macro-signed{
+   visibility:visible!important;animation:zm-native-signed-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 100%;
+  }
+  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk[data-macro=live] :is(.zm-macro-blank,.zm-macro-signed){visibility:hidden!important}
+ }
+ @keyframes zm-native-hero-sign{from{transform:translate3d(0,0,0) scale(1)}to{transform:var(--native-hero-travel)}}
+ @keyframes zm-native-hero-rotate{from{transform:rotate(0deg)}to{transform:rotate(-7deg)}}
+ @keyframes zm-native-ink-move{from{transform:var(--native-ink-from)}to{transform:var(--native-ink-to)}}
+ @keyframes zm-native-paper-bed{from{opacity:0}to{opacity:1}}
+ @keyframes zm-native-ink-visible{0%,19.999%{opacity:0}20%,34.999%{opacity:1}35%,100%{opacity:0}}
+ @keyframes zm-native-signed-visible{0%,34.999%{opacity:0}35%,100%{opacity:1}}
 }

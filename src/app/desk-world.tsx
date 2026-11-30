@@ -13,11 +13,24 @@ export default function DeskWorld(){
   let alive=true,near=false,loading=false,failed=false,last="",lastFrame="",registration:{key:string;start:{x:number;y:number}[];end:{x:number;y:number}[];color:string}|null=null,world:Awaited<ReturnType<typeof import("./desk-world-engine").createWorld>>|null=null;
   // Bake the exact SVG at a resolution above the largest displayed signature.
   async function prepareInk(color:string){const image=new Image();image.src="/brand/signature.svg";await image.decode();if(!alive)return;for(const [layer,tone] of [[gold!,"#ffda24"],[ink!,color]] as const){layer.width=1912;layer.height=640;const ctx=layer.getContext("2d");if(!ctx)throw Error("Ink canvas unavailable");ctx.drawImage(image,0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-in";ctx.fillStyle=tone;ctx.fillRect(0,0,layer.width,layer.height);ctx.globalCompositeOperation="source-over"}}
+  // Native view timeline uses actual sticky travel rather than a time-based tween.
+  const native=CSS.supports("animation-timeline: view()")&&CSS.supports("animation-range: contain 20% contain 35%");
+  function configureNative(width:number,height:number,anchors:{x:number;y:number}[]){
+   if(!native||!track||!source)return;
+   const startW=Math.max(105,Math.min(width*.175,260)),endW=Math.min(width*.63,height*1.10,840),startH=startW*160/478;
+   const dx=width/2-(width*.967-startW/2),dy=height*.48-(height*.88-startH/2);
+   const angle=-7*Math.PI/180,k=endW/478,cos=Math.cos(angle),sin=Math.sin(angle);
+   const points=INK_ANCHORS.map(([x,y])=>{const xx=(x-339)*k,yy=(y-108)*k;return {x:width/2+xx*cos-yy*sin,y:height*.48+xx*sin+yy*cos}});
+   track.style.setProperty("--native-hero-travel","translate3d("+dx+"px,"+dy+"px,0) scale("+endW/startW+")");
+   bridge!.style.setProperty("--native-ink-from","matrix("+inkMatrix(points).join(",")+")");
+   bridge!.style.setProperty("--native-ink-to","matrix("+inkMatrix(anchors).join(",")+")");
+   track.dataset.nativeInk="true"
+  }
   let macro:{key:string;anchors:{x:number;y:number}[];paperColor:string;inkColor:string}|null=null,macroLoading=false,queued=false;
   function macroPhase(value:string){if(s!.dataset.macro!==value)s!.dataset.macro=value}
   function phase(value:string){if(track&&track.dataset.deskBridge!==value)track.dataset.deskBridge=value}
   function fallback(){reset();if(track)track.dataset.deskBridge="fallback";requestMotionFrame()}
-  function reset(){registration=null;blank!.style.opacity="0";bridge!.style.opacity="0";ink!.style.opacity="0";macroPhase("off");track?.style.removeProperty("--macro-paper-color");s!.style.removeProperty("--macro-texture");track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
+  function reset(){registration=null;track?.removeAttribute("data-native-ink");blank!.style.opacity="0";bridge!.style.opacity="0";ink!.style.opacity="0";macroPhase("off");track?.style.removeProperty("--macro-paper-color");s!.style.removeProperty("--macro-texture");track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
   function draw(){
    if(!alive||document.hidden||!near)return;
    const unified=!!(desktop.matches&&!reduced.matches&&flow?.dataset.edCinema==="true"&&track&&track.dataset.deskBridge!=="fallback"&&source);
@@ -31,7 +44,7 @@ export default function DeskWorld(){
    const low=lite||tier==="balanced",p=valid?clamp(-track!.getBoundingClientRect().top/Math.max(1,track!.offsetHeight-height)):lite?1:clamp(-r.top/Math.max(1,s!.offsetHeight-height));
    const sizeKey=width+":"+height+":"+low;
    if(valid&&macro?.key!==sizeKey){
-    if(!macroLoading){macroLoading=true;world.prepareMacro!(width,height,low,blank!,signed!).then(async data=>{await prepareInk(data.inkColor);macroLoading=false;if(!alive)return;macro={key:sizeKey,...data};last="";lastFrame="";registration=null;track!.style.setProperty("--macro-paper-color",data.paperColor);s!.dataset.macroReady="true";requestMotionFrame()}).catch(()=>{macroLoading=false;if(alive){failed=true;s!.dataset.status="fallback";fallback()}})}
+    if(!macroLoading){macroLoading=true;world.prepareMacro!(width,height,low,blank!,signed!).then(async data=>{await prepareInk(data.inkColor);if(alive)configureNative(width,height,data.anchors);macroLoading=false;if(!alive)return;macro={key:sizeKey,...data};last="";lastFrame="";registration=null;track!.style.setProperty("--macro-paper-color",data.paperColor);s!.dataset.macroReady="true";requestMotionFrame()}).catch(()=>{macroLoading=false;if(alive){failed=true;s!.dataset.status="fallback";fallback()}})}
     return
    }
    const key=[p.toFixed(6),width,height,tier,valid].join(":");if(last===key)return;
@@ -42,12 +55,11 @@ export default function DeskWorld(){
     }
     // A single stationary, pre-rendered surface carries the whole match cut.
     // GPU work resumes only after the ink has transferred to the actual paper.
-    const bed=smooth((p-.145)/.055).toFixed(4);
-    if(track!.style.getPropertyValue("--paper-bed")!==bed)track!.style.setProperty("--paper-bed",bed);
-    const texture=smooth((p-.20)/.14).toFixed(4);if(blank!.style.opacity!==texture)blank!.style.opacity=texture;
-    if(p<.20){phase("portrait");macroPhase("off");bridge!.style.opacity="0";bridge!.removeAttribute("data-active");registration=null;lastFrame=""}
+    const nativeActive=track!.dataset.nativeInk==="true";
+    if(!nativeActive){const bed=smooth((p-.145)/.055).toFixed(4);if(track!.style.getPropertyValue("--paper-bed")!==bed)track!.style.setProperty("--paper-bed",bed);const texture=smooth((p-.20)/.14).toFixed(4);if(blank!.style.opacity!==texture)blank!.style.opacity=texture;}
+    if(p<.20){phase("portrait");macroPhase("off");if(!nativeActive)bridge!.style.opacity="0";bridge!.removeAttribute("data-active");registration=null;lastFrame=""}
     else if(p<.35){
-     if(!registration||registration.key!==sizeKey){
+     if(!nativeActive){if(!registration||registration.key!==sizeKey){
       const matrix=source!.getScreenCTM();if(!matrix)return;
       const bounds=f!.getBoundingClientRect();
       registration={key:sizeKey,start:INK_ANCHORS.map(([x,y])=>{const a=new DOMPoint(x,y).matrixTransform(matrix);return {x:a.x-bounds.left,y:a.y-bounds.top}}),end:macro!.anchors,color:getComputedStyle(source!).color};bridge!.style.color=registration.color;ink!.style.color=macro!.inkColor
@@ -55,14 +67,14 @@ export default function DeskWorld(){
      const t=smooth((p-.20)/.15),points=interpolateInk(registration.start,registration.end,t);
      bridge!.style.transform="matrix("+inkMatrix(points).join(",")+")";
      // Fixed-color SVGs share the exact same silhouette and matrix. Only opacity is composited.
-     const inkMix=smooth((p-.20)/.15);ink!.style.opacity=inkMix.toFixed(4);bridge!.style.opacity="1";
+     const inkMix=smooth((p-.20)/.15);ink!.style.opacity=inkMix.toFixed(4);bridge!.style.opacity="1";}
      if(bridge!.dataset.active!=="true")bridge!.dataset.active="true";
      macroPhase("blank");phase("register");lastFrame=""
-    }else if(p<=.36+1/Math.max(1,track!.offsetHeight-height)){
+    }else if(p<=.35+1/Math.max(1,track!.offsetHeight-height)){
      // Swap two identical camera frames; only the ink changes ownership.
      macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active");lastFrame=""
     }else{
-     const cameraP=p<.65?.35+Math.max(0,p-.36)*.30/.29:p>=.972?1:p<=.692?.65:p;
+     const cameraP=p<.65?p:p>=.972?1:p<=.692?.65:p;
      const frame=[cameraP.toFixed(6),width,height,tier].join(":");
      if(frame!==lastFrame){
       if(s!.dataset.macro!=="live"){macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active")}
