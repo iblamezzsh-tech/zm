@@ -60,3 +60,14 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk[data-macro=live] .zm-desk-live{visibility:visible!important}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-desk-ink-bridge[data-active=true]{will-change:transform;color:inherit}
 }
+
+/* Desktop signature: persistent compositor layers, no display/paint changes in the handoff. */
+.zm-desk-ink-tone{position:absolute;inset:0;opacity:0;will-change:opacity}
+@media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-desk-ink-bridge{display:block;opacity:0;will-change:transform,opacity;backface-visibility:hidden;contain:paint}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-macro-blank{visibility:visible!important;opacity:0;will-change:opacity;transform:translateZ(0)}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk:not([data-macro=blank]) .zm-macro-blank{opacity:0!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk[data-macro=blank] .zm-macro-blank{visibility:visible!important}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #founders-desk .zm-macro-signed{will-change:opacity;transform:translateZ(0)}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track #film-present .ed-opening-credits::before{will-change:opacity;transform:translateZ(0)}
+}

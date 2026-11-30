@@ -171,7 +171,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    // A short final panel may reach the bottom of the document before
    // every element crosses the usual reveal threshold. Settle the last
    // beats as native scrolling approaches the actual bottom.
-   const remaining=Math.max(0,(phone?documentHeightCache:document.documentElement.scrollHeight)-y-h);
+   const remaining=Math.max(0,documentHeightCache-y-h);
    const mobileFinale=w<=899;
    const finaleEnd=(mobileFinale||phase0)?1-ease(0,h*.24,remaining):0;
    const finaleEdge=(node:HTMLElement|null,fallback:number)=>mobileFinale&&node?Math.max(finaleEnd,clamp((h-finaleTop-(phone?(finaleOffsets.get(node)??0):node.offsetTop))/h)):fallback;
@@ -180,7 +180,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    const bounds=scenes.map(s=>{const metric=sceneMetrics.get(s);if(phone&&metric){const top=metric.top-y;return {s,r:{top,bottom:top+metric.height,height:metric.height}}}return {s,r:s.getBoundingClientRect()}});
    const journeyActive=phase0&&cinema&&journey?.querySelector("#founders-desk")&&journey.dataset.deskBridge!=="fallback";
    const journeyProgress=journeyActive?clamp(-journey!.getBoundingClientRect().top/Math.max(1,journey!.offsetHeight-h)):0;
-   const chapterBounds=journeyActive?bounds.filter(({s})=>s.id!==(journeyProgress<.275?"founders-desk":"film-present")):bounds;
+   const chapterBounds=journeyActive?bounds.filter(({s})=>s.id!==(journeyProgress<.35?"founders-desk":"film-present")):bounds;
    const at=chapterBounds.filter(({r})=>r.top<=anchor&&r.bottom>anchor).at(-1);
    const dark=journeyActive&&at?.s.id==="founders-desk"?journeyProgress>=.55:at?.s.dataset.edTheme==="dark"||Boolean(at?.s.id==="film-present"&&-at.r.top>h*.13);
    const finale=at?.s.id==="next-chapter";
@@ -239,7 +239,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
       write(s,"--ed-hero-exit",0);write(s,"--ed-hero-depart",0);write(s,"--ed-credit-away",0);
       write(s,"--ed-credit",ease(.08,.80,local));
       const creditStage=String(local>.34);if(s.dataset.creditStage!==creditStage)s.dataset.creditStage=creditStage;
-      if(lookButton){if(creditStage==="true"&&document.activeElement===lookButton)el!.focus({preventScroll:true});lookButton.inert=creditStage==="true";}
+      if(lookButton&&lookButton.inert!==(creditStage==="true")){if(creditStage==="true"&&document.activeElement===lookButton)el!.focus({preventScroll:true});lookButton.inert=creditStage==="true";}
      }else if(mobileCinema){
       // A single reversible scroll score: identity, portrait, signature,
       // hold, then a handoff into the next chapter. No timer or scroll lock.

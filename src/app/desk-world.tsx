@@ -5,9 +5,9 @@ import {subscribeMotion,requestMotionFrame} from "./motion-clock";
 import {INK_ANCHORS,clamp,smooth,interpolateInk,inkMatrix} from "./desk-signature-registration";
 import "./desk-world.css";
 export default function DeskWorld(){
- const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null),blankMacro=useRef<HTMLCanvasElement>(null),signedMacro=useRef<HTMLCanvasElement>(null);
+ const host=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),surface=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLDivElement>(null),blankMacro=useRef<HTMLCanvasElement>(null),signedMacro=useRef<HTMLCanvasElement>(null),inkLayer=useRef<SVGSVGElement>(null);
  useEffect(()=>{
-  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current,blank=blankMacro.current,signed=signedMacro.current;if(!s||!f||!c||!bridge||!blank||!signed)return;
+  const s=host.current,f=stage.current,c=surface.current,bridge=overlay.current,blank=blankMacro.current,signed=signedMacro.current,ink=inkLayer.current;if(!s||!f||!c||!bridge||!blank||!signed||!ink)return;
   const track=s.closest<HTMLElement>(".zm-portrait-desk-track"),flow=s.closest<HTMLElement>(".editorial-flow"),hero=track?.querySelector<HTMLElement>("#film-present"),source=hero?.querySelector<SVGSVGElement>(".ed-opening-signature svg");
   const desktop=matchMedia("(min-width:900px) and (min-height:500px) and (pointer:fine)"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let alive=true,near=false,loading=false,failed=false,last="",lastFrame="",registration:{key:string;start:{x:number;y:number}[];end:{x:number;y:number}[];color:string}|null=null,world:Awaited<ReturnType<typeof import("./desk-world-engine").createWorld>>|null=null;
@@ -15,7 +15,7 @@ export default function DeskWorld(){
   function macroPhase(value:string){if(s!.dataset.macro!==value)s!.dataset.macro=value}
   function phase(value:string){if(track&&track.dataset.deskBridge!==value)track.dataset.deskBridge=value}
   function fallback(){reset();if(track)track.dataset.deskBridge="fallback";requestMotionFrame()}
-  function reset(){registration=null;macroPhase("off");track?.style.removeProperty("--macro-paper-color");s!.style.removeProperty("--macro-texture");track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
+  function reset(){registration=null;blank!.style.opacity="0";bridge!.style.opacity="0";ink!.style.opacity="0";macroPhase("off");track?.style.removeProperty("--macro-paper-color");s!.style.removeProperty("--macro-texture");track?.removeAttribute("data-desk-bridge");track?.style.removeProperty("--paper-bed");bridge!.removeAttribute("data-active")}
   function draw(){
    if(!alive||document.hidden||!near)return;
    const unified=!!(desktop.matches&&!reduced.matches&&flow?.dataset.edCinema==="true"&&track&&track.dataset.deskBridge!=="fallback"&&source);
@@ -42,32 +42,32 @@ export default function DeskWorld(){
     // GPU work resumes only after the ink has transferred to the actual paper.
     const bed=smooth((p-.145)/.055).toFixed(4);
     if(track!.style.getPropertyValue("--paper-bed")!==bed)track!.style.setProperty("--paper-bed",bed);
-    const texture=smooth((p-.20)/.075).toFixed(4);if(s!.style.getPropertyValue("--macro-texture")!==texture)s!.style.setProperty("--macro-texture",texture);
-    if(p<.20){phase("portrait");macroPhase("off");bridge!.removeAttribute("data-active");registration=null;lastFrame=""}
-    else if(p<.335){
+    const texture=smooth((p-.18)/.14).toFixed(4);if(blank!.style.opacity!==texture)blank!.style.opacity=texture;
+    if(p<.18){phase("portrait");macroPhase("off");bridge!.style.opacity="0";bridge!.removeAttribute("data-active");registration=null;lastFrame=""}
+    else if(p<.35){
      if(!registration||registration.key!==sizeKey){
       const matrix=source!.getScreenCTM();if(!matrix)return;
       const bounds=f!.getBoundingClientRect();
-      registration={key:sizeKey,start:INK_ANCHORS.map(([x,y])=>{const a=new DOMPoint(x,y).matrixTransform(matrix);return {x:a.x-bounds.left,y:a.y-bounds.top}}),end:macro!.anchors,color:getComputedStyle(source!).color}
+      registration={key:sizeKey,start:INK_ANCHORS.map(([x,y])=>{const a=new DOMPoint(x,y).matrixTransform(matrix);return {x:a.x-bounds.left,y:a.y-bounds.top}}),end:macro!.anchors,color:getComputedStyle(source!).color};bridge!.style.color=registration.color;ink!.style.color=macro!.inkColor
      }
-     const t=smooth((p-.20)/.075),points=interpolateInk(registration.start,registration.end,t);
+     const t=smooth((p-.18)/.17),points=interpolateInk(registration.start,registration.end,t);
      bridge!.style.transform="matrix("+inkMatrix(points).join(",")+")";
-     const ink=smooth((p-.205)/.125);
-     bridge!.style.color="color-mix(in srgb,"+registration.color+" "+((1-ink)*100)+"%,"+macro!.inkColor+")";
+     // Fixed-color SVGs share the exact same silhouette and matrix. Only opacity is composited.
+     const inkMix=smooth((p-.185)/.165);ink!.style.opacity=inkMix.toFixed(4);bridge!.style.opacity="1";
      if(bridge!.dataset.active!=="true")bridge!.dataset.active="true";
-     macroPhase("blank");phase(p<.275?"register":"paper");lastFrame=""
+     macroPhase("blank");phase("register");lastFrame=""
     }else if(p<=.36){
      // Swap two identical camera frames; only the ink changes ownership.
-     macroPhase("signed");phase("desk");bridge!.removeAttribute("data-active");lastFrame=""
+     macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active");lastFrame=""
     }else{
      const cameraP=p<.65?.35+(p-.36)*.30/.29:p>=.972?1:p<=.692?.65:p;
      const frame=[cameraP.toFixed(6),width,height,tier].join(":");
      if(frame!==lastFrame){
-      if(s!.dataset.macro!=="live"){macroPhase("signed");phase("desk");bridge!.removeAttribute("data-active")}
+      if(s!.dataset.macro!=="live"){macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active")}
       const submitted=world.draw(cameraP,width,height,low,{ink:true});if(submitted===false){requestMotionFrame();return}
       lastFrame=frame
      }
-     macroPhase("live");phase("desk");bridge!.removeAttribute("data-active")
+     macroPhase("live");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active")
     }
     last=key;if(s!.dataset.status!=="ready")s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);
    }catch{failed=true;s!.dataset.status="fallback";fallback()}
@@ -78,5 +78,5 @@ export default function DeskWorld(){
   const unsub=subscribeMotion(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;draw()})}});reduced.addEventListener("change",requestMotionFrame);desktop.addEventListener("change",requestMotionFrame);
   return()=>{alive=false;reset();io.disconnect();ro.disconnect();unsub();reduced.removeEventListener("change",requestMotionFrame);desktop.removeEventListener("change",requestMotionFrame);c.removeEventListener("webglcontextlost",lost);world?.dispose()}
  },[]);
- return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} className="zm-desk-live" aria-hidden="true"/><canvas ref={blankMacro} className="zm-macro-frame zm-macro-blank" aria-hidden="true"/><canvas ref={signedMacro} className="zm-macro-frame zm-macro-signed" aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><svg viewBox="100 28 478 160" width="478" height="160">{["z","dot","m","tail"].map(id=><use key={id} href={"/brand/signature.svg#"+id} fill="currentColor"/>)}</svg></div></div></section>
+ return <section ref={host} className="zm-desk-world" id="founders-desk" aria-label="Founder's desk: a personal workspace" data-motion-scene="desk" data-ed-scene data-ed-theme="dark" data-status="loading"><div ref={stage} className="zm-desk-world-stage"><div className="zm-desk-world-fallback"><span>THE FOUNDER’S DESK</span><p>Ideas take shape here.</p><a href="/projects">Projects</a><a href="/off-the-record">Reading & interests</a></div><canvas ref={surface} className="zm-desk-live" aria-hidden="true"/><canvas ref={blankMacro} className="zm-macro-frame zm-macro-blank" aria-hidden="true"/><canvas ref={signedMacro} className="zm-macro-frame zm-macro-signed" aria-hidden="true"/><div ref={overlay} className="zm-desk-ink-bridge" aria-hidden="true"><svg viewBox="100 28 478 160" width="478" height="160">{["z","dot","m","tail"].map(id=><use key={id} href={"/brand/signature.svg#"+id} fill="currentColor"/>)}</svg><svg ref={inkLayer} className="zm-desk-ink-tone" viewBox="100 28 478 160" width="478" height="160">{["z","dot","m","tail"].map(id=><use key={id} href={"/brand/signature.svg#"+id} fill="currentColor"/>)}</svg></div></div></section>
 }
