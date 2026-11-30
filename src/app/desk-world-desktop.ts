@@ -1,5 +1,7 @@
 // @ts-expect-error Three.js ships runtime ESM; this module exposes only the typed render/dispose contract.
 import * as T from "three";
+// @ts-expect-error Three.js runtime utility, used to batch static meshes.
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 // Yield between expensive one-time asset stages, never during camera motion.
 const prepareSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 import {deskDesktopPose as deskWorldPose,deskTransitionPose} from "./desk-world-desktop-pose";
@@ -49,7 +51,9 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const fill=new T.DirectionalLight("#e0e2e4",.24);fill.position.set(6,5,-5);scene.add(fill);
 
  const textures:any[]=[aperture];const materials:any[]=[];const geometries:any[]=[];let disposed=false;
- const mat=(o:any)=>{const m=new T.MeshPhysicalMaterial(o);materials.push(m);return m};
+ // Use the identical base PBR shader for matte objects; retain Physical for
+ // all surfaces that actually need anisotropy/clearcoat/transmission.
+ const mat=(o:any)=>{const physical=!!(o.clearcoat||o.anisotropy||o.transmission||o.sheen||o.iridescence);const m=physical?new T.MeshPhysicalMaterial(o):new T.MeshStandardMaterial(o);materials.push(m);return m};
  const tex=(t:any)=>{textures.push(t);return t};
  const loader=new T.TextureLoader();
  const pending:Promise<unknown>[]=[];
@@ -73,9 +77,9 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const metal=mat({color:"#b7b9b8",metalness:.92,roughness:.235,anisotropy:.35,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00065,envMapIntensity:1.48});
  const metalEdge=mat({color:"#a7a9a8",metalness:.88,roughness:.24,envMapIntensity:1.28});
  const dark=mat({color:"#242725",roughness:.68});
- const leather=mat({color:"#313332",roughness:.63,clearcoat:.075,clearcoatRoughness:.62,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:.86});
+ const leather=mat({color:"#313332",roughness:.60,clearcoat:.075,clearcoatRoughness:.62,bumpMap:leatherGrain,bumpScale:.0025,envMapIntensity:.86});
  let leatherPhoto:any=null;
- load("/desk-assets/leather-grain-v2.webp",t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3.2,5.0);t.anisotropy=renderer.capabilities.getMaxAnisotropy();leatherPhoto=t;leather.map=t;leather.color.set("#ffffff");leather.bumpMap=t;leather.bumpScale=.0042;leather.needsUpdate=true});
+ load("/desk-assets/leather-grain-v2.webp",t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3.2,5.0);t.anisotropy=renderer.capabilities.getMaxAnisotropy();leatherPhoto=t;leather.map=t;leather.color.set("#ffffff");leather.bumpMap=t;leather.bumpScale=.0032;leather.needsUpdate=true});
  const edges=tex(art(768,192,c=>{noise(c,768,192,[195,180,153],12);for(let y=2;y<192;y+=3){c.fillStyle="rgba(78,64,51,.20)";c.fillRect(0,y,768,.65)}}));
  const pages=mat({map:edges,roughness:.96,bumpMap:fine,bumpScale:.003,envMapIntensity:.23});
 
@@ -109,9 +113,22 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
  const cover=tex(art(768,960,c=>{c.setLineDash([4.5,4.5]);c.strokeStyle="#10110f";c.lineWidth=4.2;c.beginPath();c.roundRect(15,15,738,930,23);c.stroke();c.strokeStyle="#a5a095";c.lineWidth=1.7;c.beginPath();c.roundRect(14,14,738,930,23);c.stroke()}));
  const stitch=top(planner,3.0,3.87,.526,mat({map:cover,transparent:true,depthWrite:false,roughness:.94}));stitch.castShadow=false;
- const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#444643",roughness:.56,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.08,clearcoatRoughness:.61,envMapIntensity:.91});
+ const strap=new T.Group();strap.position.set(1.01,.575,-.03);planner.add(strap);const strapMat=mat({color:"#4f4d47",roughness:.63,bumpMap:leatherGrain,bumpScale:.0024,clearcoat:.065,clearcoatRoughness:.69,envMapIntensity:1.02});
+ // Local material coordinates separate the grain, folded edge and compressed keeper region.
+ // This is leather relief on the existing strap, not added geometry.
+ const strapAlbedo=tex(art(1024,320,c=>{const d=c.createImageData(1024,320);let seed=3129;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};for(let y=0;y<320;y++)for(let x=0;x<1024;x++){
+  const u=x/1023,v=y/319,edge=Math.min(v,1-v),fold=Math.exp(-Math.pow((u-.80)/.08,2)),crease=Math.exp(-Math.pow((u-.63)/.025,2));
+  const value=66+7*Math.exp(-Math.pow((edge-.045)/.027,2))-11*Math.exp(-edge/.018)-8*fold-3*crease+(rand()-.5)*7;
+  const i=(y*1024+x)*4;d.data[i]=value+2;d.data[i+1]=value;d.data[i+2]=value-3;d.data[i+3]=255
+ }c.putImageData(d,0,0)}));strapAlbedo.anisotropy=renderer.capabilities.getMaxAnisotropy();strapMat.map=strapAlbedo;strapMat.color.set("#ffffff");
+ // A contact occlusion mask hugs the strap and keeper, with a short soft edge.
+ const strapAO=tex(art(512,240,c=>{const d=c.createImageData(512,240);for(let y=0;y<240;y++)for(let x=0;x<512;x++){const X=(x/511-.5)*1.72,Z=(y/239-.5)*.76;
+ const ox=Math.abs(X)-.70,oz=Math.abs(Z)-.23,dist=Math.hypot(Math.max(0,ox),Math.max(0,oz))+Math.min(0,Math.max(ox,oz));
+ const keeper=Math.exp(-Math.pow((X-.27)/.115,2)-Math.pow(Z/.28,2));const a=.48*Math.exp(-Math.max(0,dist)/.037)+.11*keeper;const i=(y*512+x)*4;d.data[i]=12;d.data[i+1]=12;d.data[i+2]=10;d.data[i+3]=Math.min(185,Math.round(a*255))
+ }c.putImageData(d,0,0)}));
+ const strapContact=top(planner,1.72,.76,.5265,mat({map:strapAO,transparent:true,depthWrite:false,roughness:1,envMapIntensity:0}),1.01,-.03);strapContact.castShadow=false;strapContact.receiveShadow=false;
  slab(strap,1.48,.49,.075,0,strapMat,.23);
- const strapStitches=tex(art(512,192,c=>{c.strokeStyle="#a19b8c";c.setLineDash([5,4]);c.lineWidth=2.0;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
+ const strapStitches=tex(art(512,192,c=>{c.setLineDash([5,4]);c.strokeStyle="#181813";c.lineWidth=4.8;c.beginPath();c.roundRect(13,13,486,166,80);c.stroke();c.strokeStyle="#b1a797";c.lineWidth=2.3;c.beginPath();c.roundRect(12,12,486,166,80);c.stroke()}));top(strap,1.43,.445,.076,mat({map:strapStitches,transparent:true,depthWrite:false,roughness:1})).castShadow=false;
  // The loop has two legs and a raised bridge, rather than a solid black rectangle.
  for(const z of [-.278,.278])mesh(new T.BoxGeometry(.17,.13,.085),leather,1.28,.60,z,planner);
  mesh(rounded(.17,.64,.045,.065),leather,1.28,.685,0,planner);
@@ -174,12 +191,24 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  load("/api/desk-cover/"+b.id,t=>{front.map=t;front.color.set("#ffffff");front.needsUpdate=true});y+=b.h+.085}
  const bookmark=mesh(new T.PlaneGeometry(.39,.68),mat({color:"#a99975",roughness:1,side:T.DoubleSide}),.97,y-.13,1.08,stack);bookmark.rotation.x=-Math.PI/2;bookmark.rotation.z=.13;
  await Promise.all(pending);
- if(leatherPhoto){strapMat.bumpMap=leatherPhoto;strapMat.bumpScale=.0028;strapMat.needsUpdate=true}
+ if(leatherPhoto){strapMat.bumpMap=leatherPhoto;strapMat.bumpScale=.0032;strapMat.needsUpdate=true}
  // Static desk geometry, lighting and exact shadow map stay unchanged.
+ scene.updateMatrixWorld(true);
+ // Batch only opaque meshes with identical material, shadow flags and vertex attributes.
+ // The vertex data, world positions, UVs, normals and shadow resolution are unchanged.
+ const batches=new Map<string,any[]>();
+ scene.traverse((node:any)=>{if(!node.isMesh||node===paperMesh||Array.isArray(node.material)||node.material.transparent)return;
+  const key=[node.material.uuid,node.castShadow,node.receiveShadow,node.renderOrder,Object.keys(node.geometry.attributes).sort().join(",")].join(":");
+  const list=batches.get(key)||[];list.push(node);batches.set(key,list)});
+ for(const list of batches.values()){if(list.length<2)continue;const copies=list.map(node=>{const geo=node.geometry.index?node.geometry.toNonIndexed():node.geometry.clone();return geo.applyMatrix4(node.matrixWorld)});
+  const merged=mergeGeometries(copies,false);for(const g of copies)g.dispose();if(!merged)continue;
+  const first=list[0],batch=new T.Mesh(merged,first.material);batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;scene.add(batch);geometries.push(merged);for(const node of list)node.removeFromParent()
+ }
  scene.updateMatrixWorld(true);scene.traverse((node:any)=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false});
  scene.matrixWorldAutoUpdate=false;
  // Upload full-resolution textures and compile the actual shaders before first use.
  for(const texture of textures){renderer.initTexture(texture);await prepareSlice()}
+ const warmPose=deskTransitionPose(.65,1.6);camera.position.set(...warmPose.eye);camera.up.set(...warmPose.up);camera.lookAt(...warmPose.target);camera.aspect=1.6;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
  await renderer.compileAsync(scene,camera);
  renderer.shadowMap.needsUpdate=true;
  // One in-flight frame maximum; sample the newest native-scroll coordinate.
@@ -194,15 +223,19 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};paperMesh.material.map=journey&&!journey.ink?blankTex:paperTex;
   camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)
  }
- function capture(target:HTMLCanvasElement){target.width=canvas.width;target.height=canvas.height;const ctx=target.getContext("2d");if(!ctx)throw Error("Macro surface unavailable");ctx.drawImage(canvas,0,0);return ctx}
+ async function capture(target:HTMLCanvasElement){target.width=canvas.width;target.height=canvas.height;const ctx=target.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Macro surface unavailable");
+  // Snapshot immediately after render; asynchronous bitmap creation avoids synchronous
+  // GPU readback on the main thread whenever the browser supports it.
+  if(typeof createImageBitmap==="function"){const bitmap=await createImageBitmap(canvas);ctx.drawImage(bitmap,0,0);bitmap.close()}else ctx.drawImage(canvas,0,0);return ctx
+ }
  function rgb(a:Uint8ClampedArray,i=0){return "rgb("+a[i]+","+a[i+1]+","+a[i+2]+")"}
  async function prepareMacro(w:number,h:number,low:boolean,blank:HTMLCanvasElement,signed:HTMLCanvasElement){
   // Both stills come from the same full-resolution 3D camera, light and geometry.
   // Prepare once, before the visible handoff. No readback or render at the cut.
   while(!disposed&&!gpuAvailable())await prepareSlice();if(disposed)throw Error("Desk disposed");
-  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:false});const blankCtx=capture(blank);const anchors=projectInk();
+  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:false});const anchors=projectInk();const blankCtx=await capture(blank);
   const paperColor=rgb(blankCtx.getImageData(Math.floor(blank.width/2),Math.floor(blank.height/2),1,1).data);
-  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:true});const signedCtx=capture(signed);
+  await prepareSlice();if(disposed)throw Error("Desk disposed");paint(.35,w,h,low,{ink:true});const signedCtx=await capture(signed);
   const x=Math.max(0,Math.min(signed.width-24,Math.round(anchors[1].x*signed.width/w)-12)),y=Math.max(0,Math.min(signed.height-24,Math.round(anchors[1].y*signed.height/h)-12));
   const pixels=signedCtx.getImageData(x,y,24,24).data;let darkest=0,best=Infinity;for(let i=0;i<pixels.length;i+=4){const l=pixels[i]*.2126+pixels[i+1]*.7152+pixels[i+2]*.0722;if(l<best){best=l;darkest=i}}
   const inkColor=best<105?rgb(pixels,darkest):"#211c17";
