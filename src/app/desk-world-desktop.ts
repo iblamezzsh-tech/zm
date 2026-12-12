@@ -123,7 +123,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const contactMap=tex(art(256,256,c=>{const g=c.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(24,20,16,.58)");g.addColorStop(.53,"rgba(24,20,16,.35)");g.addColorStop(.78,"rgba(24,20,16,.12)");g.addColorStop(1,"rgba(24,20,16,0)");c.fillStyle=g;c.fillRect(0,0,256,256)}));
  function contact(g:any,w:number,d:number,opacity:number,x=.08,z=.04){const m=new T.MeshBasicMaterial({map:contactMap,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});materials.push(m);const a=top(g,w,d,.001,m,x,z);a.castShadow=false;a.receiveShadow=false;a.renderOrder=1}
  const laptop=group(-2.48,-1.60,.115);contact(laptop,6.75,4.45,.8);
- slab(laptop,6.05,3.82,.115,.024,metalEdge,.13);slab(laptop,6.025,3.785,.039,.14,dark,.12);
+ slab(laptop,6.05,3.82,.115,.024,metalEdge,.13);slab(laptop,6.025,3.785,.039,.14,metalEdge,.12);
  // Mechanical hinge at the rear edge. At zero rotation the original exterior
  // has precisely its old world transform, including the logo and Penn decal.
  const lidPivot=new T.Group();lidPivot.position.set(0,.179,-1.88);laptop.add(lidPivot);
@@ -156,7 +156,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   #include <opaque_fragment>
  `)};
  glass.customProgramCacheKey=()=>"zm-off-display-room-reflection";
- const bezelMat=mat({color:"#202427",roughness:.82,envMapIntensity:.18});
+ const bezelMat=mat({color:"#aeb2b3",metalness:.68,roughness:.48,envMapIntensity:.70});
  const deckSurface=top(deck,5.88,3.65,.181,insideSilver);deckSurface.castShadow=false;
  // No black rectangular keyboard sticker. Individual inset key wells sit in the
  // aluminum deck; the spaces between keys are the same brushed metal.
@@ -198,10 +198,10 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const speaker=top(deck,5.42,.20,.1835,mat({map:detailMap,transparent:true,depthWrite:false,roughness:.9}),0,-1.67);speaker.castShadow=false;
  // Underside of the original lid becomes the screen as the hinge rotates.
  const bezel=top(display,5.89,3.68,.176,bezelMat);bezel.rotation.x=Math.PI/2;bezel.castShadow=false;
- const panel=top(display,5.66,3.184,.172,glass,0,.09);panel.rotation.x=Math.PI/2;panel.castShadow=false;
+ const panel=top(display,5.72,3.2175,.172,glass,0,.075);panel.rotation.x=Math.PI/2;panel.castShadow=false;
  // Delicate inset black rubber gasket; exact 16:9 active display proportions.
- const gasket=tex(art(2048,1152,c=>{c.strokeStyle="rgba(7,11,12,.86)";c.lineWidth=5;c.strokeRect(3,3,2042,1146)}));
- const seal=top(display,5.68,3.205,.170,mat({map:gasket,transparent:true,depthWrite:false,roughness:.9}),0,.09);seal.rotation.x=Math.PI/2;seal.castShadow=false;
+ const gasket=tex(art(2048,1152,c=>{c.strokeStyle="rgba(47,52,54,.75)";c.lineWidth=1.8;c.strokeRect(1,1,2046,1150)}));
+ const seal=top(display,5.735,3.233,.170,mat({map:gasket,transparent:true,depthWrite:false,roughness:.9}),0,.09);seal.rotation.x=Math.PI/2;seal.castShadow=false;
  const cameraDot=mesh(new T.CircleGeometry(.035,20),mat({color:"#404b4c",roughness:.24}),0,.172,1.70,display);cameraDot.rotation.x=Math.PI/2;cameraDot.castShadow=false;
  const hingeMat=mat({color:"#92989a",metalness:.83,roughness:.46});
  for(const x of [-1.98,1.98]){const hinge=mesh(new T.CylinderGeometry(.055,.055,.65,20),hingeMat,x,.155,-1.87,deck);hinge.rotation.z=Math.PI/2}

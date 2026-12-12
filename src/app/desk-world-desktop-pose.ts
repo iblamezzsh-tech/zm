@@ -49,8 +49,8 @@ export function deskLaptopPose(p:number,aspect:number){
  const blend=smooth(t/.55);
  const finish=smooth((t-.5)/.42);
  const fit=Math.max(1,1.55/aspect);
- const eye:V3=[-3.75,6.6*fit,6.0],target:V3=[-1.95,.80,-.70];
- const endEye:V3=[-4.35,6.25*fit,6.35],endTarget:V3=[-2.15,1.68,-1.33];
+ const eye:V3=[-1.7,5.9*fit,6.5],target:V3=[-2.05,.75,-.85];
+ const endEye:V3=[-1.35,4.55*fit,5.75],endTarget:V3=[-2.40,1.38,-1.35];
  const tween=(a:V3,b:V3,q:number)=>a.map((x,i)=>x+(b[i]-x)*q) as V3;
  return {eye:tween(original.eye,tween(eye,endEye,finish),blend),target:tween(original.target,tween(target,endTarget,finish),blend),up:[0,1,0] as V3,fov:original.fov+(43-original.fov)*blend}
 }
