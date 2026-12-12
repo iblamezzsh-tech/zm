@@ -156,7 +156,8 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   #include <opaque_fragment>
  `)};
  glass.customProgramCacheKey=()=>"zm-off-display-room-reflection";
- const bezelMat=mat({color:"#aeb2b3",metalness:.68,roughness:.48,envMapIntensity:.70});
+ // Matte black display surround on all four sides; exterior aluminum is unchanged.
+ const bezelMat=mat({color:"#08090a",metalness:0,roughness:.92,envMapIntensity:.08});
  const deckSurface=top(deck,5.88,3.65,.181,insideSilver);deckSurface.castShadow=false;
  // No black rectangular keyboard sticker. Individual inset key wells sit in the
  // aluminum deck; the spaces between keys are the same brushed metal.
@@ -200,9 +201,16 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const bezel=top(display,5.89,3.68,.176,bezelMat);bezel.rotation.x=Math.PI/2;bezel.castShadow=false;
  const panel=top(display,5.72,3.2175,.172,glass,0,.075);panel.rotation.x=Math.PI/2;panel.castShadow=false;
  // Delicate inset black rubber gasket; exact 16:9 active display proportions.
- const gasket=tex(art(2048,1152,c=>{c.strokeStyle="rgba(47,52,54,.75)";c.lineWidth=1.8;c.strokeRect(1,1,2046,1150)}));
- const seal=top(display,5.735,3.233,.170,mat({map:gasket,transparent:true,depthWrite:false,roughness:.9}),0,.09);seal.rotation.x=Math.PI/2;seal.castShadow=false;
- const cameraDot=mesh(new T.CircleGeometry(.035,20),mat({color:"#404b4c",roughness:.24}),0,.172,1.70,display);cameraDot.rotation.x=Math.PI/2;cameraDot.castShadow=false;
+ const gasket=tex(art(2048,1152,c=>{c.strokeStyle="rgba(5,6,7,.95)";c.lineWidth=2;c.strokeRect(1,1,2046,1150)}));
+ const seal=top(display,5.735,3.233,.170,mat({map:gasket,transparent:true,depthWrite:false,roughness:.9}),0,.075);seal.rotation.x=Math.PI/2;seal.castShadow=false;
+ // Center the webcam inside the upper bezel, clear of the active display.
+ // All three concentric surfaces face inward and travel with the lid hinge.
+ const webcamZ=1.762;
+ const cameraRing=mesh(new T.CircleGeometry(.046,32),mat({color:"#202326",roughness:.72,metalness:.08,envMapIntensity:.12}),0,.172,webcamZ,display);
+ const cameraSocket=mesh(new T.CircleGeometry(.035,32),mat({color:"#050608",roughness:.84,envMapIntensity:.05}),0,.170,webcamZ,display);
+ const cameraLens=mesh(new T.CircleGeometry(.022,32),mat({color:"#17252c",roughness:.20,metalness:.15,clearcoat:.65,clearcoatRoughness:.19,envMapIntensity:.7}),0,.168,webcamZ,display);
+ for(const part of [cameraRing,cameraSocket,cameraLens]){part.rotation.x=Math.PI/2;part.castShadow=false;part.receiveShadow=false}
+
  const hingeMat=mat({color:"#92989a",metalness:.83,roughness:.46});
  for(const x of [-1.98,1.98]){const hinge=mesh(new T.CylinderGeometry(.055,.055,.65,20),hingeMat,x,.155,-1.87,deck);hinge.rotation.z=Math.PI/2}
  // Dynamic assemblies must not be baked into the world-space static batches.
