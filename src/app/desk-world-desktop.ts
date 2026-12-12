@@ -113,7 +113,12 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const desk=mesh(new T.BoxGeometry(20.8,.42,10.9),edge,0,-.23,.2);desk.castShadow=false;
  const tabletop=top(scene,20.8,10.9,-.018,wood,0,.2);tabletop.castShadow=false;
  const floor=mesh(new T.PlaneGeometry(45,45),mat({color:"#827c73",roughness:.98}),0,-4,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false;
- const back=mesh(new T.BoxGeometry(33,15,.12),mat({color:"#ada89e",roughness:1}),0,3,-6.2);back.castShadow=false;
+ // Matte plaster, illuminated by the room's broad indirect daylight. The
+ // low-frequency bounce is in wall UV space, so it cannot follow the camera.
+ const plaster=tex(art(1024,512,c=>{noise(c,1024,512,[218,215,207],5,false)}));plaster.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const wallBounce=tex(art(512,256,c=>{const g=c.createLinearGradient(0,0,512,150);g.addColorStop(0,"#dfd9cc");g.addColorStop(.4,"#bab9b0");g.addColorStop(1,"#666963");c.fillStyle=g;c.fillRect(0,0,512,256)}));
+ const wallMat=mat({color:"#d0cdc4",map:plaster,roughness:1,emissive:"#d4d0c6",emissiveMap:wallBounce,emissiveIntensity:.21,envMapIntensity:.18});
+ const back=mesh(new T.BoxGeometry(33,15,.12),wallMat,0,3,-6.2);back.castShadow=false;
  // Fixed soft contact occlusion supplements geometry-based directional shadows.
  const contactMap=tex(art(256,256,c=>{const g=c.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(24,20,16,.58)");g.addColorStop(.53,"rgba(24,20,16,.35)");g.addColorStop(.78,"rgba(24,20,16,.12)");g.addColorStop(1,"rgba(24,20,16,0)");c.fillStyle=g;c.fillRect(0,0,256,256)}));
  function contact(g:any,w:number,d:number,opacity:number,x=.08,z=.04){const m=new T.MeshBasicMaterial({map:contactMap,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});materials.push(m);const a=top(g,w,d,.001,m,x,z);a.castShadow=false;a.receiveShadow=false;a.renderOrder=1}
@@ -142,9 +147,12 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  // direction. It moves with the physical screen, not with screen coordinates.
  glass.onBeforeCompile=(shader:any)=>{shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
   vec3 roomRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-  float roomReturn=smoothstep(.15,.92,dot(roomRay,normalize(vec3(-.12,.44,.89))));
-  float fresnel=.22+.78*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-  outgoingLight+=vec3(.048,.053,.057)*roomReturn*fresnel;
+  float broadReturn=smoothstep(.15,.92,dot(roomRay,normalize(vec3(-.12,.44,.89))));
+  float sideReturn=smoothstep(.06,.24,roomRay.x)*(1.-smoothstep(.44,.68,roomRay.x));
+  float heightReturn=smoothstep(-.48,-.18,roomRay.y)*(1.-smoothstep(.20,.53,roomRay.y));
+  float fresnel=.30+.70*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+  outgoingLight+=vec3(.029,.033,.036)*broadReturn*fresnel;
+  outgoingLight+=vec3(.033,.036,.039)*sideReturn*heightReturn*fresnel;
   #include <opaque_fragment>
  `)};
  glass.customProgramCacheKey=()=>"zm-off-display-room-reflection";
