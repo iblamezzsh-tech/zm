@@ -142,10 +142,55 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const touchMat=mat({color:"#a5a9aa",metalness:.50,roughness:.66,envMapIntensity:.60});
  // Off-state display is not pure black: low reflectance dark glass with a soft
  // world-space reflection. Its bezel remains a separate matte material.
- const glass=mat({color:"#242a2e",metalness:.22,roughness:.25,clearcoat:.76,clearcoatRoughness:.23,envMapIntensity:1.8});
+ // The screen artwork is baked once. Only two scalar uniforms change at wake-up;
+// no texture uploads, extra canvas, video decode, or new geometry during scroll.
+ const screenArtwork=tex(art(1600,900,c=>{
+  const bg=c.createLinearGradient(0,0,1600,900);bg.addColorStop(0,"#172c25");bg.addColorStop(.56,"#10251e");bg.addColorStop(1,"#081912");c.fillStyle=bg;c.fillRect(0,0,1600,900);
+  const glow=c.createRadialGradient(1195,390,20,1195,390,590);glow.addColorStop(0,"rgba(116,148,92,.23)");glow.addColorStop(1,"rgba(116,148,92,0)");c.fillStyle=glow;c.fillRect(0,0,1600,900);
+  c.strokeStyle="rgba(239,231,202,.15)";c.lineWidth=2;c.beginPath();c.moveTo(90,139);c.lineTo(1510,139);c.moveTo(90,768);c.lineTo(1510,768);c.stroke();
+  c.textAlign="left";c.fillStyle="#efcf55";c.font="bold 40px Arial";c.fillText("ZM",90,101);
+  c.fillStyle="#c3cdb7";c.font="24px Arial";c.fillText(" /  PERSONAL STUDIO",174,101);
+  c.textAlign="right";c.fillText("01   /   THE DESK",1510,101);c.textAlign="left";
+  c.fillStyle="#efcf55";c.font="24px Arial";c.fillText("THE ART OF BECOMING",94,290);
+  c.fillStyle="#f0eee3";c.font="108px Georgia";c.fillText("Ideas take",88,415);c.fillText("shape here.",88,533);
+  c.fillStyle="#aebca6";c.font="28px Arial";c.fillText("Curiosity is the starting point.",94,615);
+  // A luminous orbital sculpture, drawn in screen coordinates, not a UI overlay.
+  c.save();c.translate(1190,456);
+  for(let j=0;j<12;j++){c.save();c.rotate(-.65+j*Math.PI/12);c.strokeStyle=j%3===0?"rgba(239,207,85,.74)":"rgba(197,216,163,.31)";c.lineWidth=j%3===0?3:1.6;c.beginPath();c.ellipse(0,0,269,94+12*Math.sin(j*.82),0,0,Math.PI*2);c.stroke();c.restore()}
+  c.strokeStyle="rgba(222,230,200,.23)";c.lineWidth=1.5;c.beginPath();c.arc(0,0,283,0,Math.PI*2);c.stroke();
+  for(let j=0;j<48;j++){const a=j*Math.PI/24,r=j%4===0?304:294;c.strokeStyle=j%4===0?"rgba(239,207,85,.65)":"rgba(220,230,198,.23)";c.beginPath();c.moveTo(Math.cos(a)*283,Math.sin(a)*283);c.lineTo(Math.cos(a)*r,Math.sin(a)*r);c.stroke()}
+  const center=c.createRadialGradient(0,0,0,0,0,76);center.addColorStop(0,"rgba(255,222,107,.85)");center.addColorStop(.12,"rgba(245,206,82,.38)");center.addColorStop(1,"rgba(245,206,82,0)");c.fillStyle=center;c.fillRect(-80,-80,160,160);c.fillStyle="#f5d365";c.beginPath();c.arc(0,0,5,0,Math.PI*2);c.fill();
+  for(const [x,y] of [[200,-168],[-257,55],[85,245]]){c.fillStyle="#f4d469";c.beginPath();c.arc(x,y,5.5,0,Math.PI*2);c.fill()}
+  c.restore();
+  c.fillStyle="#e9e5d5";c.font="bold 28px Arial";c.fillText("ZIYOMUHAMMAD",90,829);c.textAlign="right";c.fillStyle="#bcc7b1";c.font="22px Arial";c.fillText("STUDENT  /  FOUNDER  /  ALWAYS LEARNING",1510,829);
+ }));
+ screenArtwork.anisotropy=renderer.capabilities.getMaxAnisotropy();screenArtwork.minFilter=T.LinearMipmapLinearFilter;
+ const screenPower={value:0},screenReveal={value:0};
+ let wakeStarted:number|null=null,wakeTimer:ReturnType<typeof setTimeout>|null=null;
+ const glass=mat({color:"#242a2e",metalness:.22,roughness:.25,clearcoat:.76,clearcoatRoughness:.23,envMapIntensity:1.8,emissive:"#ffffff",emissiveMap:screenArtwork,emissiveIntensity:1.15});
  // Low-energy reflected room return, evaluated from the world-space reflection
  // direction. It moves with the physical screen, not with screen coordinates.
- glass.onBeforeCompile=(shader:any)=>{shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+ glass.onBeforeCompile=(shader:any)=>{
+ shader.uniforms.zmScreenPower=screenPower;shader.uniforms.zmScreenReveal=screenReveal;
+ shader.fragmentShader="uniform float zmScreenPower;\nuniform float zmScreenReveal;\n"+shader.fragmentShader;
+ shader.fragmentShader=shader.fragmentShader.replace("#include <emissivemap_fragment>",`
+ #include <emissivemap_fragment>
+ vec2 suv=vEmissiveMapUv;
+ vec2 cells=suv*vec2(120.,67.5);
+ vec2 id=floor(cells), local=fract(cells)-.5;
+ float seed=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5453);
+ float radius=length((suv-vec2(.74,.49))*vec2(1.,.5625));
+ float phase=clamp(zmScreenReveal,0.,1.);
+ float arrival=phase*1.15-radius*.62-seed*.25;
+ float formed=smoothstep(.04,.23,arrival);
+ float dotShape=1.-smoothstep(.12,.33,length(local));
+ float scatter=dotShape*smoothstep(-.20,.06,arrival)*(1.-formed);
+ float settle=smoothstep(.35,.95,phase);
+ float luma=dot(totalEmissiveRadiance,vec3(.2126,.7152,.0722));
+ vec3 sparks=vec3(.91,.61,.13)*scatter*(.12+.88*smoothstep(.015,.27,luma));
+ totalEmissiveRadiance=zmScreenPower*(totalEmissiveRadiance*mix(formed,1.,settle)+sparks*(1.-settle)+vec3(.012,.023,.013)*(1.-settle));
+ `);
+ shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
   vec3 roomRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
   float broadReturn=smoothstep(.15,.92,dot(roomRay,normalize(vec3(-.12,.44,.89))));
   float sideReturn=smoothstep(.06,.24,roomRay.x)*(1.-smoothstep(.44,.68,roomRay.x));
@@ -155,7 +200,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   outgoingLight+=vec3(.033,.036,.039)*sideReturn*heightReturn*fresnel;
   #include <opaque_fragment>
  `)};
- glass.customProgramCacheKey=()=>"zm-off-display-room-reflection";
+ glass.customProgramCacheKey=()=>"zm-screen-orbital-wake-v1";
  // Matte black display surround on all four sides; exterior aluminum is unchanged.
  const bezelMat=mat({color:"#08090a",metalness:0,roughness:.92,envMapIntensity:.08});
  const deckSurface=top(deck,5.88,3.65,.181,insideSilver);deckSurface.castShadow=false;
@@ -354,9 +399,24 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  let lidAngle=0;
  function articulate(p:number){const next=laptopLidAngle(p);if(Math.abs(next-lidAngle)<1e-7)return;lidAngle=next;lidPivot.rotation.x=next;lidPivot.updateMatrixWorld(true);deck.visible=display.visible=Math.abs(next)>.055;renderer.shadowMap.needsUpdate=true;canvas.dataset.lidAngle=String(Math.round(-next*180/Math.PI*100)/100)}
  canvas.dataset.lidAngle="0";
+ const clamp01=(n:number)=>Math.max(0,Math.min(1,n));
+ const easeScreen=(n:number)=>{const t=clamp01(n);return t*t*(3-2*t)};
+ function updateScreen(){
+  const degrees=-lidAngle*180/Math.PI;
+  if(degrees<14){wakeStarted=null;screenPower.value=0;screenReveal.value=0;
+   if(wakeTimer!==null){clearTimeout(wakeTimer);wakeTimer=null}canvas.dataset.screenState="off";return}
+  if(wakeStarted===null)wakeStarted=performance.now();
+  const elapsed=(performance.now()-wakeStarted)/1800;
+  const reveal=matchMedia("(prefers-reduced-motion: reduce)").matches?1:clamp01(elapsed);
+  screenPower.value=easeScreen((degrees-14)/23);
+  screenReveal.value=reveal;
+  canvas.dataset.screenState=reveal>=1?"ready":"waking";
+  if(reveal<1&&wakeTimer===null){wakeTimer=setTimeout(()=>{wakeTimer=null;if(!disposed&&!document.hidden)refresh()},33)}
+  else if(reveal>=1&&wakeTimer!==null){clearTimeout(wakeTimer);wakeTimer=null}
+ }
  function paint(p:number,w:number,h:number,low:boolean,journey?:{ink:boolean}){
   if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}
-  articulate(journey?p:0);
+  articulate(journey?p:0);updateScreen();
   const pose=journey?(p>1?deskLaptopPose(p,w/h):deskTransitionPose(p,w/h)):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};paperMesh.material.map=journey&&!journey.ink?blankTex:paperTex;
   camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)
  }
@@ -378,5 +438,5 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   const inkColor=best<105?rgb(pixels,darkest):"#211c17";
   return {anchors,paperColor,inkColor}
  }
- return {inkReady,projectInk,prepareMacro,draw(p,w,h,low,journey){if(disposed||!gpuAvailable())return false;paint(p,w,h,low,journey);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
+ return {inkReady,projectInk,prepareMacro,draw(p,w,h,low,journey){if(disposed||!gpuAvailable())return false;paint(p,w,h,low,journey);if(typeof gl.fenceSync==="function"){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}return true},dispose(){disposed=true;if(wakeTimer!==null)clearTimeout(wakeTimer);releaseFence();signature.onload=null;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss()}};
 }
