@@ -125,14 +125,34 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const lid=new T.Group();lid.position.set(0,-.179,1.88);lidPivot.add(lid);
  slab(lid,6.05,3.82,.128,.179,metal,.13);
  const deck=new T.Group(),display=new T.Group();laptop.add(deck);lid.add(display);
- const insideSilver=mat({color:"#929796",metalness:.73,roughness:.45,envMapIntensity:.8});
- const keyboardWell=mat({color:"#262a29",roughness:.78});
- const keyMat=mat({color:"#252827",roughness:.67,envMapIntensity:.22});
- const touchMat=mat({color:"#909594",metalness:.6,roughness:.55,envMapIntensity:.65});
- const glass=mat({color:"#101719",metalness:.08,roughness:.17,clearcoat:.62,clearcoatRoughness:.24,envMapIntensity:.65});
- const bezelMat=mat({color:"#161a1a",roughness:.75});
+ // Anodized aluminum: restrained metallic response with a fine directional brush.
+ const insideSilver=mat({color:"#b8bcbd",metalness:.70,roughness:.49,anisotropy:.20,anisotropyRotation:Math.PI/2,bumpMap:brush,bumpScale:.00022,envMapIntensity:.85});
+ insideSilver.onBeforeCompile=(shader:any)=>{const chunk=T.ShaderChunk.lights_physical_pars_fragment;shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_pars_fragment>",chunk.replace("reflectedLight.directSpecular += irradiance * BRDF_GGX(","reflectedLight.directSpecular += .19 * irradiance * BRDF_GGX("))};
+ insideSilver.customProgramCacheKey=()=>"zm-anodized-deck-soft-specular";
+ const keyboardWell=mat({color:"#181c1e",roughness:.93,envMapIntensity:.15});
+ const keyMat=mat({color:"#30353a",roughness:.88,clearcoat:.001,specularIntensity:.32,envMapIntensity:.16});
+ // The soft-touch key polymer does not inherit the aluminum's hot reflection.
+ keyMat.onBeforeCompile=(shader:any)=>{const chunk=T.ShaderChunk.lights_physical_pars_fragment;shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_pars_fragment>",chunk.replace("reflectedLight.directSpecular += irradiance * BRDF_GGX(","reflectedLight.directSpecular += .22 * irradiance * BRDF_GGX("))};
+ keyMat.customProgramCacheKey=()=>"zm-soft-touch-polymer";
+ const touchMat=mat({color:"#a5a9aa",metalness:.50,roughness:.66,envMapIntensity:.60});
+ // Off-state display is not pure black: low reflectance dark glass with a soft
+ // world-space reflection. Its bezel remains a separate matte material.
+ const glass=mat({color:"#242a2e",metalness:.22,roughness:.25,clearcoat:.76,clearcoatRoughness:.23,envMapIntensity:1.8});
+ // Low-energy reflected room return, evaluated from the world-space reflection
+ // direction. It moves with the physical screen, not with screen coordinates.
+ glass.onBeforeCompile=(shader:any)=>{shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+  vec3 roomRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+  float roomReturn=smoothstep(.15,.92,dot(roomRay,normalize(vec3(-.12,.44,.89))));
+  float fresnel=.22+.78*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+  outgoingLight+=vec3(.048,.053,.057)*roomReturn*fresnel;
+  #include <opaque_fragment>
+ `)};
+ glass.customProgramCacheKey=()=>"zm-off-display-room-reflection";
+ const bezelMat=mat({color:"#202427",roughness:.82,envMapIntensity:.18});
  const deckSurface=top(deck,5.88,3.65,.181,insideSilver);deckSurface.castShadow=false;
- const well=top(deck,5.46,2.06,.183,keyboardWell,0,-.47);well.castShadow=false;
+ // No black rectangular keyboard sticker. Individual inset key wells sit in the
+ // aluminum deck; the spaces between keys are the same brushed metal.
+ const rearTrim=top(deck,5.47,.095,.183,keyboardWell,0,-1.64);rearTrim.castShadow=false;
  // All keycaps share one mesh. Legends are a single high-resolution physical
  // decal; there is no DOM screen or extra animation loop.
  const rows=[
@@ -145,24 +165,37 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  ];
  const keys:{label:string;x:number;z:number;w:number;d:number}[]=[];
  for(let r=0;r<rows.length;r++){const row=rows[r];const weight=(label:string)=>label==="space"?5.3:["backspace","enter","shift"].includes(label)?1.8:["caps","tab","ctrl"].includes(label)?1.3:1;
-  const units=row.reduce((sum,label)=>sum+weight(label),0),unit=5.24/units;let x=-2.62;
-  for(const label of row){const width=unit*weight(label);keys.push({label,x:x+width/2,z:-1.32+r*.33,w:width-.038,d:r===0?.242:.277});x+=width}
+  const units=row.reduce((sum,label)=>sum+weight(label),0),unit=5.40/units;let x=-2.70;
+  for(const label of row){const width=unit*weight(label);keys.push({label,x:x+width/2,z:-1.27+r*.314,w:width-.068,d:r===0?.226:.260});x+=width}
  }
- const caps=keys.map(k=>rounded(k.w,k.d,.038,.024,4).translate(k.x,.184,k.z));
+ const wells=keys.map(k=>rounded(k.w+.032,k.d+.028,.040,.008,4).translate(k.x,.182,k.z));
+ const wellGeo=mergeGeometries(wells,false);for(const g of wells)g.dispose();
+ if(!wellGeo)throw Error("Keyboard recess assembly failed");mesh(wellGeo,keyboardWell,0,0,0,deck).castShadow=false;
+ const caps=keys.map(k=>rounded(k.w,k.d,.042,.025,4).translate(k.x,.185,k.z));
  const capGeo=mergeGeometries(caps,false);for(const g of caps)g.dispose();
- if(!capGeo)throw Error("Keyboard geometry could not be assembled");mesh(capGeo,keyMat,0,0,0,deck);
- const labels=tex(art(2048,768,c=>{c.fillStyle="#d5d9d8";c.textAlign="center";c.textBaseline="middle";for(const k of keys){
-  if(k.label==="space")continue;const x=(k.x/5.46+.5)*2048,y=((k.z+.47)/2.06+.5)*768;
-  c.font=(k.label.length>2?"19":"28")+"px Arial";c.fillText(k.label,x,y)
+ if(!capGeo)throw Error("Keyboard geometry could not be assembled");mesh(capGeo,keyMat,0,0,0,deck).castShadow=false;
+ const labels=tex(art(3072,1100,c=>{c.fillStyle="#e1e4e5";c.textAlign="center";c.textBaseline="middle";for(const k of keys){
+  if(k.label==="space")continue;const x=(k.x/5.60+.5)*3072,y=((k.z+.485)/1.95+.5)*1100;
+  const shifted:Record<string,string>={"1":"!","2":"@","3":"#","4":"$","5":"%","6":"^","7":"&","8":"*","9":"(","0":")","-":"_","=":"+","[":"{","]":"}",";":":",",":"<",".":">","/":"?"};
+  if(shifted[k.label]){c.font="26px Arial";c.fillText(shifted[k.label],x,y-22);c.font="35px Arial";c.fillText(k.label,x,y+17)}
+  else{c.font=(k.label.length>2?"27":"39")+"px Arial";c.fillText(k.label,x,y)}
  }}));labels.anisotropy=renderer.capabilities.getMaxAnisotropy();
- const legends=top(deck,5.46,2.06,.209,mat({map:labels,transparent:true,depthWrite:false,roughness:.9}),0,-.47);legends.castShadow=false;
- const touchFrame=top(deck,2.40,1.02,.184,keyboardWell,0,1.17);touchFrame.castShadow=false;
- const touch=top(deck,2.35,.97,.186,touchMat,0,1.17);touch.castShadow=false;
+ const legends=top(deck,5.60,1.95,.211,mat({map:labels,transparent:true,depthWrite:false,roughness:.95}),0,-.485);legends.castShadow=false;
+ // Precision milled touchpad seam, not a heavy black drawn outline.
+ const touchFrame=mesh(rounded(2.33,1.03,.082,.007,8),keyboardWell,0,.182,1.15,deck);touchFrame.castShadow=false;
+ const touch=mesh(rounded(2.30,1.00,.078,.008,8),touchMat,0,.184,1.15,deck);touch.castShadow=false;
+ // Small machined speaker perforations and power key sit along the rear strip.
+ const detailMap=tex(art(2048,112,c=>{c.fillStyle="#383e41";for(let y=20;y<90;y+=13)for(let x=25;x<1730;x+=14){c.beginPath();c.arc(x+(y%2?4:0),y,2.6,0,Math.PI*2);c.fill()}
+ c.strokeStyle="#444b4e";c.lineWidth=4;c.beginPath();c.roundRect(1830,17,185,78,16);c.stroke();c.beginPath();c.arc(1922,57,17,-.9,4.03);c.stroke();c.beginPath();c.moveTo(1922,31);c.lineTo(1922,53);c.stroke()}));detailMap.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const speaker=top(deck,5.42,.20,.1835,mat({map:detailMap,transparent:true,depthWrite:false,roughness:.9}),0,-1.67);speaker.castShadow=false;
  // Underside of the original lid becomes the screen as the hinge rotates.
- const bezel=top(display,5.86,3.63,.176,bezelMat);bezel.rotation.x=Math.PI/2;bezel.castShadow=false;
- const panel=top(display,5.53,3.10,.173,glass,0,.015);panel.rotation.x=Math.PI/2;panel.castShadow=false;
+ const bezel=top(display,5.89,3.68,.176,bezelMat);bezel.rotation.x=Math.PI/2;bezel.castShadow=false;
+ const panel=top(display,5.66,3.184,.172,glass,0,.09);panel.rotation.x=Math.PI/2;panel.castShadow=false;
+ // Delicate inset black rubber gasket; exact 16:9 active display proportions.
+ const gasket=tex(art(2048,1152,c=>{c.strokeStyle="rgba(7,11,12,.86)";c.lineWidth=5;c.strokeRect(3,3,2042,1146)}));
+ const seal=top(display,5.68,3.205,.170,mat({map:gasket,transparent:true,depthWrite:false,roughness:.9}),0,.09);seal.rotation.x=Math.PI/2;seal.castShadow=false;
  const cameraDot=mesh(new T.CircleGeometry(.035,20),mat({color:"#404b4c",roughness:.24}),0,.172,1.70,display);cameraDot.rotation.x=Math.PI/2;cameraDot.castShadow=false;
- const hingeMat=mat({color:"#747978",metalness:.83,roughness:.42});
+ const hingeMat=mat({color:"#92989a",metalness:.83,roughness:.46});
  for(const x of [-1.98,1.98]){const hinge=mesh(new T.CylinderGeometry(.055,.055,.65,20),hingeMat,x,.155,-1.87,deck);hinge.rotation.z=Math.PI/2}
  // Dynamic assemblies must not be baked into the world-space static batches.
  for(const part of [lidPivot,deck])part.traverse((node:any)=>{node.userData.zmArticulated=true});
@@ -173,6 +206,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   c.fill(new Path2D("M224 59 L264 59 L232 169 L255 166 Q292 159 289 190 L255 316 L218 321 L249 203 L225 205 L187 320 L151 325 Z"));
   c.fill(new Path2D("M331 157 L399 149 Q429 147 425 172 L397 283 Q392 298 375 301 L329 306 L290 411 L254 412 Z M359 174 L329 284 L350 282 Q359 280 362 270 L391 170 Z"),"evenodd");
   c.restore()}));logo.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const chin=top(display,.22,.22,.170,mat({map:logo,transparent:true,depthWrite:false,metalness:.60,roughness:.48}),0,-1.70);chin.rotation.x=Math.PI/2;chin.castShadow=false;
  const hp=top(lid,.76,.76,.309,mat({map:logo,transparent:true,depthWrite:false,metalness:.96,roughness:.21,envMapIntensity:1.45}),0,0);hp.castShadow=false;
  const stickerMat=mat({color:"#f4f1e9",roughness:.92,metalness:0,envMapIntensity:.3});
  const sticker=top(lid,1.68,.60,.3095,stickerMat,1.95,-1.37);sticker.castShadow=false;
