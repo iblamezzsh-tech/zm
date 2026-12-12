@@ -1,4 +1,5 @@
 "use client";
+import {deskJourneyProgress,DESK_ORIGINAL_FRACTION,laptopChapterProgress} from "./desk-world-desktop-pose";
 import {useEffect,useRef} from "react";
 import {getSceneTier} from "./motion-quality-store";
 import {subscribeMotion,requestMotionFrame} from "./motion-clock";
@@ -42,7 +43,7 @@ export default function DeskWorld(){
    if(!width||!height||r.bottom<0||r.top>innerHeight)return;
    const valid=unified&&!!world.prepareMacro&&world.inkReady===true;
    if(unified&&!valid){fallback()}
-   const low=lite||tier==="balanced",p=valid?clamp(-track!.getBoundingClientRect().top/Math.max(1,track!.offsetHeight-height)):lite?1:clamp(-r.top/Math.max(1,s!.offsetHeight-height));
+   const low=lite||tier==="balanced",p=valid?deskJourneyProgress(track!.getBoundingClientRect().top,track!.offsetHeight-height):lite?1:clamp(-r.top/Math.max(1,s!.offsetHeight-height));
    const sizeKey=width+":"+height+":"+low;
    if(valid&&macro?.key!==sizeKey){
     if(!macroLoading){macroLoading=true;world.prepareMacro!(width,height,low,blank!,signed!).then(async data=>{await prepareInk(data.inkColor);if(alive)configureNative(width,height,data.anchors);macroLoading=false;if(!alive)return;macro={key:sizeKey,...data};last="";lastFrame="";registration=null;track!.style.setProperty("--macro-paper-color",data.paperColor);s!.dataset.macroReady="true";requestMotionFrame()}).catch(()=>{macroLoading=false;if(alive){failed=true;s!.dataset.status="fallback";fallback()}})}
@@ -71,11 +72,11 @@ export default function DeskWorld(){
      const inkMix=smooth((p-.20)/.15);ink!.style.opacity=inkMix.toFixed(4);bridge!.style.opacity="1";}
      if(bridge!.dataset.active!=="true")bridge!.dataset.active="true";
      macroPhase("blank");phase("register");lastFrame=""
-    }else if(p<=.35+1/Math.max(1,track!.offsetHeight-height)){
+    }else if(p<=.35+1/Math.max(1,(track!.offsetHeight-height)*DESK_ORIGINAL_FRACTION)){
      // Swap two identical camera frames; only the ink changes ownership.
      macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active");lastFrame=""
     }else{
-     const cameraP=p<.65?p:p>=.972?1:p<=.692?.65:p;
+     const cameraP=p>1?p:p<.65?p:p>=.972?1:p<=.692?.65:p;
      const frame=[cameraP.toFixed(6),width,height,tier].join(":");
      if(frame!==lastFrame){
       if(s!.dataset.macro!=="live"){macroPhase("signed");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active")}
@@ -84,7 +85,7 @@ export default function DeskWorld(){
      }
      macroPhase("live");phase("desk");bridge!.style.opacity="0";bridge!.removeAttribute("data-active")
     }
-    last=key;if(s!.dataset.status!=="ready")s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);
+    last=key;if(s!.dataset.status!=="ready")s!.dataset.status="ready";s!.dataset.progress=p.toFixed(6);s!.dataset.laptopProgress=laptopChapterProgress(p).toFixed(6);
    }catch{failed=true;s!.dataset.status="fallback";fallback()}
   }
   const io=new IntersectionObserver(e=>{near=e.some(v=>v.isIntersecting);requestMotionFrame()},{rootMargin:"120% 0px"});io.observe(track??s);

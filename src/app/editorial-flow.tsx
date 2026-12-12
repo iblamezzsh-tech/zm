@@ -1,4 +1,5 @@
 "use client";
+import {deskJourneyProgress} from "./desk-world-desktop-pose";
 import {useLayoutEffect,useRef,type ReactNode} from "react";
 import {subscribeMotion,requestMotionFrame,scrollToFilm} from "./motion-clock";
 import {advanceMotion,kineticEnvelope,mobileTextEnvelope} from "./motion-pacing";
@@ -157,7 +158,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    const phone=w<=899;
    // The hero is fully settled during the registered macro. No unrelated layout or motion work on these frames.
    const macroTrack=phase0&&cinema&&journey?.querySelector<HTMLElement>("#founders-desk[data-macro-ready=true]");
-   const macroP=macroTrack&&journey?clamp(-journey.getBoundingClientRect().top/Math.max(1,journey.offsetHeight-h)):-1;
+   const macroP=macroTrack&&journey?Math.min(1,deskJourneyProgress(journey.getBoundingClientRect().top,journey.offsetHeight-h)):-1;
    const opening=journey?.querySelector<HTMLElement>("#film-present");
    if(opening){const active=macroP>.001;if(active&&opening.dataset.inkTravel!=="true")opening.dataset.inkTravel="true";else if(!active&&opening.dataset.inkTravel==="true")delete opening.dataset.inkTravel}
    const macroHold=macroP>=.20&&macroP<=.36;
@@ -187,7 +188,7 @@ export default function EditorialFlow({children,phase0=false}:{children:ReactNod
    // once per resize/content change; scroll progress comes from scrollY.
    const bounds=scenes.map(s=>{const metric=sceneMetrics.get(s);if(phone&&metric){const top=metric.top-y;return {s,r:{top,bottom:top+metric.height,height:metric.height}}}return {s,r:s.getBoundingClientRect()}});
    const journeyActive=phase0&&cinema&&journey?.querySelector("#founders-desk")&&journey.dataset.deskBridge!=="fallback";
-   const journeyProgress=journeyActive?clamp(-journey!.getBoundingClientRect().top/Math.max(1,journey!.offsetHeight-h)):0;
+   const journeyProgress=journeyActive?Math.min(1,deskJourneyProgress(journey!.getBoundingClientRect().top,journey!.offsetHeight-h)):0;
    const chapterBounds=journeyActive?bounds.filter(({s})=>s.id!==(journeyProgress<.35?"founders-desk":"film-present")):bounds;
    const at=chapterBounds.filter(({r})=>r.top<=anchor&&r.bottom>anchor).at(-1);
    const dark=journeyActive&&at?.s.id==="founders-desk"?journeyProgress>=.55:at?.s.dataset.edTheme==="dark"||Boolean(at?.s.id==="film-present"&&-at.r.top>h*.13);

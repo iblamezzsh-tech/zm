@@ -32,3 +32,25 @@ export function deskTransitionPose(progress:number,aspect:number){
  }
  return {...deskDesktopPose((p-.65)/.35,aspect),up:[0,1,0] as V3}
 }
+
+// The original sticky travel is preserved in CSS pixels. A separate laptop chapter
+// occupies the added travel; existing keyframes retain their original positions.
+export const DESK_ORIGINAL_FRACTION=2.55/4;
+export const DESK_JOURNEY_END=1/DESK_ORIGINAL_FRACTION;
+export function deskJourneyProgress(top:number,travel:number){
+ return Math.max(0,Math.min(DESK_JOURNEY_END,-top/Math.max(1,travel*DESK_ORIGINAL_FRACTION)));
+}
+const smooth=(x:number)=>{const t=clamp(x);return t*t*t*(t*(t*6-15)+10)};
+export function laptopChapterProgress(p:number){return clamp((p-1)/(DESK_JOURNEY_END-1))}
+export function laptopLidAngle(p:number){return -Math.PI*105/180*smooth((laptopChapterProgress(p)-.16)/.70)}
+export function deskLaptopPose(p:number,aspect:number){
+ const original=deskTransitionPose(1,aspect);
+ const t=laptopChapterProgress(p);
+ const blend=smooth(t/.55);
+ const finish=smooth((t-.5)/.42);
+ const fit=Math.max(1,1.55/aspect);
+ const eye:V3=[-1.7,5.9*fit,6.5],target:V3=[-2.05,.75,-.85];
+ const endEye:V3=[-1.35,4.55*fit,5.75],endTarget:V3=[-2.40,1.38,-1.35];
+ const tween=(a:V3,b:V3,q:number)=>a.map((x,i)=>x+(b[i]-x)*q) as V3;
+ return {eye:tween(original.eye,tween(eye,endEye,finish),blend),target:tween(original.target,tween(target,endTarget,finish),blend),up:[0,1,0] as V3,fov:original.fov+(43-original.fov)*blend}
+}

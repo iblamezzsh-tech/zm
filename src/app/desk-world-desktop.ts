@@ -4,16 +4,16 @@ import * as T from "three";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 // Yield between expensive one-time asset stages, never during camera motion.
 const prepareSlice=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
-import {deskDesktopPose as deskWorldPose,deskTransitionPose} from "./desk-world-desktop-pose";
+import {deskDesktopPose as deskWorldPose,deskTransitionPose,deskLaptopPose,laptopLidAngle} from "./desk-world-desktop-pose";
 import type {DeskWorldRenderer} from "./desk-world-engine";
 import {INK_ANCHORS} from "./desk-signature-registration";
 type RGB=[number,number,number];
 function art(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");paint(ctx);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
 function noise(ctx:CanvasRenderingContext2D,w:number,h:number,color:RGB,amount=12,grain=false){const d=ctx.createImageData(w,h);let seed=8213;for(let y=0;y<h;y++)for(let x=0;x<w;x++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=(seed/4294967296-.5)*amount+(grain?Math.sin(x*1.8+Math.sin(y*.2)*2)*2:0);const i=(y*w+x)*4;for(let j=0;j<3;j++)d.data[i+j]=color[j]+n;d.data[i+3]=255}ctx.putImageData(d,0,0)}
-function rounded(w:number,d:number,r:number,h:number){
+function rounded(w:number,d:number,r:number,h:number,detail=12){
  const b=Math.min(.035,h*.40),s=new T.Shape(),x=-w/2+b,y=-d/2+b,W=w-b*2,D=d-b*2,R=Math.min(r,W/2,D/2);
  s.moveTo(x+R,y);s.lineTo(x+W-R,y);s.quadraticCurveTo(x+W,y,x+W,y+R);s.lineTo(x+W,y+D-R);s.quadraticCurveTo(x+W,y+D,x+W-R,y+D);s.lineTo(x+R,y+D);s.quadraticCurveTo(x,y+D,x,y+D-R);s.lineTo(x,y+R);s.quadraticCurveTo(x,y,x+R,y);
- const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,h-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:4,steps:1,curveSegments:12});g.rotateX(-Math.PI/2);g.translate(0,b,0);g.computeVertexNormals();
+ const g=new T.ExtrudeGeometry(s,{depth:Math.max(.001,h-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:detail<12?2:4,steps:1,curveSegments:detail});g.rotateX(-Math.PI/2);g.translate(0,b,0);g.computeVertexNormals();
  const pos=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
  for(let i=0;i<pos.count;i++){if(Math.abs(n.getY(i))>.66)uv.setXY(i,pos.getX(i)/w+.5,.5-pos.getZ(i)/d);else uv.setXY(i,Math.abs(n.getX(i))>.7?pos.getZ(i)/d+.5:pos.getX(i)/w+.5,pos.getY(i)/h)}uv.needsUpdate=true;return g
 }
@@ -118,17 +118,66 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  const contactMap=tex(art(256,256,c=>{const g=c.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,"rgba(24,20,16,.58)");g.addColorStop(.53,"rgba(24,20,16,.35)");g.addColorStop(.78,"rgba(24,20,16,.12)");g.addColorStop(1,"rgba(24,20,16,0)");c.fillStyle=g;c.fillRect(0,0,256,256)}));
  function contact(g:any,w:number,d:number,opacity:number,x=.08,z=.04){const m=new T.MeshBasicMaterial({map:contactMap,transparent:true,opacity,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});materials.push(m);const a=top(g,w,d,.001,m,x,z);a.castShadow=false;a.receiveShadow=false;a.renderOrder=1}
  const laptop=group(-2.48,-1.60,.115);contact(laptop,6.75,4.45,.8);
- slab(laptop,6.05,3.82,.115,.024,metalEdge,.13);slab(laptop,6.025,3.785,.039,.14,dark,.12);slab(laptop,6.05,3.82,.128,.179,metal,.13);
+ slab(laptop,6.05,3.82,.115,.024,metalEdge,.13);slab(laptop,6.025,3.785,.039,.14,dark,.12);
+ // Mechanical hinge at the rear edge. At zero rotation the original exterior
+ // has precisely its old world transform, including the logo and Penn decal.
+ const lidPivot=new T.Group();lidPivot.position.set(0,.179,-1.88);laptop.add(lidPivot);
+ const lid=new T.Group();lid.position.set(0,-.179,1.88);lidPivot.add(lid);
+ slab(lid,6.05,3.82,.128,.179,metal,.13);
+ const deck=new T.Group(),display=new T.Group();laptop.add(deck);lid.add(display);
+ const insideSilver=mat({color:"#929796",metalness:.73,roughness:.45,envMapIntensity:.8});
+ const keyboardWell=mat({color:"#262a29",roughness:.78});
+ const keyMat=mat({color:"#252827",roughness:.67,envMapIntensity:.22});
+ const touchMat=mat({color:"#909594",metalness:.6,roughness:.55,envMapIntensity:.65});
+ const glass=mat({color:"#101719",metalness:.08,roughness:.17,clearcoat:.62,clearcoatRoughness:.24,envMapIntensity:.65});
+ const bezelMat=mat({color:"#161a1a",roughness:.75});
+ const deckSurface=top(deck,5.88,3.65,.181,insideSilver);deckSurface.castShadow=false;
+ const well=top(deck,5.46,2.06,.183,keyboardWell,0,-.47);well.castShadow=false;
+ // All keycaps share one mesh. Legends are a single high-resolution physical
+ // decal; there is no DOM screen or extra animation loop.
+ const rows=[
+  ["esc","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","del"],
+  ["`","1","2","3","4","5","6","7","8","9","0","-","=","backspace"],
+  ["tab","Q","W","E","R","T","Y","U","I","O","P","[","]","\\"],
+  ["caps","A","S","D","F","G","H","J","K","L",";","'","enter"],
+  ["shift","Z","X","C","V","B","N","M",",",".","/","shift"],
+  ["ctrl","fn","⊞","alt","space","alt","ctrl","←","↑","↓","→"]
+ ];
+ const keys:{label:string;x:number;z:number;w:number;d:number}[]=[];
+ for(let r=0;r<rows.length;r++){const row=rows[r];const weight=(label:string)=>label==="space"?5.3:["backspace","enter","shift"].includes(label)?1.8:["caps","tab","ctrl"].includes(label)?1.3:1;
+  const units=row.reduce((sum,label)=>sum+weight(label),0),unit=5.24/units;let x=-2.62;
+  for(const label of row){const width=unit*weight(label);keys.push({label,x:x+width/2,z:-1.32+r*.33,w:width-.038,d:r===0?.242:.277});x+=width}
+ }
+ const caps=keys.map(k=>rounded(k.w,k.d,.038,.024,4).translate(k.x,.184,k.z));
+ const capGeo=mergeGeometries(caps,false);for(const g of caps)g.dispose();
+ if(!capGeo)throw Error("Keyboard geometry could not be assembled");mesh(capGeo,keyMat,0,0,0,deck);
+ const labels=tex(art(2048,768,c=>{c.fillStyle="#d5d9d8";c.textAlign="center";c.textBaseline="middle";for(const k of keys){
+  if(k.label==="space")continue;const x=(k.x/5.46+.5)*2048,y=((k.z+.47)/2.06+.5)*768;
+  c.font=(k.label.length>2?"19":"28")+"px Arial";c.fillText(k.label,x,y)
+ }}));labels.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const legends=top(deck,5.46,2.06,.209,mat({map:labels,transparent:true,depthWrite:false,roughness:.9}),0,-.47);legends.castShadow=false;
+ const touchFrame=top(deck,2.40,1.02,.184,keyboardWell,0,1.17);touchFrame.castShadow=false;
+ const touch=top(deck,2.35,.97,.186,touchMat,0,1.17);touch.castShadow=false;
+ // Underside of the original lid becomes the screen as the hinge rotates.
+ const bezel=top(display,5.86,3.63,.176,bezelMat);bezel.rotation.x=Math.PI/2;bezel.castShadow=false;
+ const panel=top(display,5.53,3.10,.173,glass,0,.015);panel.rotation.x=Math.PI/2;panel.castShadow=false;
+ const cameraDot=mesh(new T.CircleGeometry(.035,20),mat({color:"#404b4c",roughness:.24}),0,.172,1.70,display);cameraDot.rotation.x=Math.PI/2;cameraDot.castShadow=false;
+ const hingeMat=mat({color:"#747978",metalness:.83,roughness:.42});
+ for(const x of [-1.98,1.98]){const hinge=mesh(new T.CylinderGeometry(.055,.055,.65,20),hingeMat,x,.155,-1.87,deck);hinge.rotation.z=Math.PI/2}
+ // Dynamic assemblies must not be baked into the world-space static batches.
+ for(const part of [lidPivot,deck])part.traverse((node:any)=>{node.userData.zmArticulated=true});
+
  // Trace the negative-letter logo silhouette from the overhead reference.
  // Only the silhouette is retained; the original photograph's reflections are not baked in.
  const logo=tex(art(512,512,c=>{c.save();c.scale(512/377,512/349);c.translate(-98,-60);c.fillStyle="#727777";c.beginPath();c.ellipse(286.5,234.5,188.5,174.5,0,0,Math.PI*2);c.fill();c.globalCompositeOperation="destination-out";
   c.fill(new Path2D("M224 59 L264 59 L232 169 L255 166 Q292 159 289 190 L255 316 L218 321 L249 203 L225 205 L187 320 L151 325 Z"));
   c.fill(new Path2D("M331 157 L399 149 Q429 147 425 172 L397 283 Q392 298 375 301 L329 306 L290 411 L254 412 Z M359 174 L329 284 L350 282 Q359 280 362 270 L391 170 Z"),"evenodd");
   c.restore()}));logo.anisotropy=renderer.capabilities.getMaxAnisotropy();
- const hp=top(laptop,.76,.76,.309,mat({map:logo,transparent:true,depthWrite:false,metalness:.96,roughness:.21,envMapIntensity:1.45}),0,0);hp.castShadow=false;
+ const hp=top(lid,.76,.76,.309,mat({map:logo,transparent:true,depthWrite:false,metalness:.96,roughness:.21,envMapIntensity:1.45}),0,0);hp.castShadow=false;
  const stickerMat=mat({color:"#f4f1e9",roughness:.92,metalness:0,envMapIntensity:.3});
- const sticker=top(laptop,1.68,.60,.3095,stickerMat,1.95,-1.37);sticker.castShadow=false;
+ const sticker=top(lid,1.68,.60,.3095,stickerMat,1.95,-1.37);sticker.castShadow=false;
  load("/desk-assets/penn-desktop.webp",t=>{stickerMat.map=t;stickerMat.needsUpdate=true});
+ lidPivot.traverse((node:any)=>{node.userData.zmArticulated=true});
  const planner=group(3.32,.82,.065);contact(planner,3.65,4.75,.78);
  slab(planner,3.08,3.95,.083,.026,leather,.11);slab(planner,2.84,3.73,.31,.109,pages,.065);slab(planner,3.08,3.95,.105,.419,leather,.11);
  mesh(new T.BoxGeometry(.105,.39,3.80),leather,-1.465,.245,0,planner);
@@ -227,7 +276,7 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  // Batch only opaque meshes with identical material, shadow flags and vertex attributes.
  // The vertex data, world positions, UVs, normals and shadow resolution are unchanged.
  const batches=new Map<string,any[]>();
- scene.traverse((node:any)=>{if(!node.isMesh||node===paperMesh||Array.isArray(node.material)||node.material.transparent)return;
+ scene.traverse((node:any)=>{if(!node.isMesh||node.userData.zmArticulated||node===paperMesh||Array.isArray(node.material)||node.material.transparent)return;
   const key=[node.material.uuid,node.castShadow,node.receiveShadow,node.renderOrder,Object.keys(node.geometry.attributes).sort().join(",")].join(":");
   const list=batches.get(key)||[];list.push(node);batches.set(key,list)});
  for(const list of batches.values()){if(list.length<2)continue;const copies=list.map(node=>{const geo=node.geometry.index?node.geometry.toNonIndexed():node.geometry.clone();return geo.applyMatrix4(node.matrixWorld)});
@@ -235,11 +284,15 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
   const first=list[0],batch=new T.Mesh(merged,first.material);batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;scene.add(batch);geometries.push(merged);for(const node of list)node.removeFromParent()
  }
  scene.updateMatrixWorld(true);scene.traverse((node:any)=>{node.matrixAutoUpdate=false;node.matrixWorldAutoUpdate=false});
+ // The articulated branch is updated explicitly, while every other mesh stays static.
+ lidPivot.matrixAutoUpdate=true;lidPivot.matrixWorldAutoUpdate=true;lidPivot.traverse((node:any)=>{node.matrixWorldAutoUpdate=true});
  scene.matrixWorldAutoUpdate=false;
  // Upload full-resolution textures and compile the actual shaders before first use.
  for(const texture of textures){renderer.initTexture(texture);await prepareSlice()}
  const warmPose=deskTransitionPose(.65,1.6);camera.position.set(...warmPose.eye);camera.up.set(...warmPose.up);camera.lookAt(...warmPose.target);camera.aspect=1.6;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
  await renderer.compileAsync(scene,camera);
+ // Interior shaders are compiled with all parts present, then hidden in the original closed shot.
+ deck.visible=false;display.visible=false;
  renderer.shadowMap.needsUpdate=true;
  // One in-flight frame maximum; sample the newest native-scroll coordinate.
  const gl=renderer.getContext() as WebGL2RenderingContext;
@@ -248,9 +301,13 @@ export async function createDesktopWorld(canvas:HTMLCanvasElement,refresh:()=>vo
  function gpuAvailable(){if(!fence)return true;const status=gl.clientWaitSync(fence,0,0);if(status===gl.TIMEOUT_EXPIRED)return false;releaseFence();return true}
  let lastW=0,lastH=0,lastLow=false;
  function projectInk(){camera.updateMatrixWorld(true);return INK_ANCHORS.map(([x,y])=>{const px=(154+(x-100)/478*1228)/1536,pz=(300+(y-28)/160*411)/1080;const lx=(px-.5)*4.58,lz=(pz-.5)*3.28;const ly=.017+.26*Math.pow(Math.max(0,(lx-.35)/1.94),2.2)*Math.pow(Math.max(0,(lz+.35)/1.99),1.85);const v=paper.localToWorld(new T.Vector3(lx,ly,lz)).project(camera);return {x:(v.x+1)*.5*lastW,y:(1-v.y)*.5*lastH}})}
+ let lidAngle=0;
+ function articulate(p:number){const next=laptopLidAngle(p);if(Math.abs(next-lidAngle)<1e-7)return;lidAngle=next;lidPivot.rotation.x=next;lidPivot.updateMatrixWorld(true);deck.visible=display.visible=Math.abs(next)>.055;renderer.shadowMap.needsUpdate=true;canvas.dataset.lidAngle=String(Math.round(-next*180/Math.PI*100)/100)}
+ canvas.dataset.lidAngle="0";
  function paint(p:number,w:number,h:number,low:boolean,journey?:{ink:boolean}){
   if(w!==lastW||h!==lastH||low!==lastLow){renderer.setPixelRatio(Math.min(devicePixelRatio||1,low?1:1.5,1800/Math.max(w,h)));renderer.setSize(w,h,false);lastW=w;lastH=h;lastLow=low}
-  const pose=journey?deskTransitionPose(p,w/h):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};paperMesh.material.map=journey&&!journey.ink?blankTex:paperTex;
+  articulate(journey?p:0);
+  const pose=journey?(p>1?deskLaptopPose(p,w/h):deskTransitionPose(p,w/h)):{...deskWorldPose(p,w/h),up:[0,1,0] as [number,number,number]};paperMesh.material.map=journey&&!journey.ink?blankTex:paperTex;
   camera.aspect=w/h;camera.fov=pose.fov;camera.position.set(...pose.eye);camera.up.set(...pose.up);camera.lookAt(...pose.target);camera.updateProjectionMatrix();renderer.render(scene,camera)
  }
  async function capture(target:HTMLCanvasElement){target.width=canvas.width;target.height=canvas.height;const ctx=target.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Macro surface unavailable");

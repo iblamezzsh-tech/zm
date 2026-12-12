@@ -15,7 +15,7 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
 .zm-desk-ink-bridge{display:none;position:absolute;left:0;top:0;width:478px;height:160px;transform-origin:0 0;pointer-events:none;z-index:5}
 .zm-desk-ink-bridge svg{display:block}
 @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track{display:block;position:relative;height:355svh;isolation:isolate;--paper-bed:0}
+ main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track{display:block;position:relative;height:500svh;isolation:isolate;--paper-bed:0}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-sticky{display:block;position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-sticky>#film-present,
  main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-sticky>#founders-desk{position:absolute!important;inset:0!important;height:100svh!important;min-height:0!important;margin:0!important;overflow:hidden!important}
@@ -83,31 +83,31 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
 }
 
 /* Native scroll-driven transforms; no layout animation of width/right/bottom. */
-@supports (animation-timeline: view()) and (animation-range: contain 20% contain 35%){
+@supports (animation-timeline: view()) and (animation-range: contain 12.75% contain 22.3125%){
  @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true]{view-timeline-name:--zm-desk-scroll;view-timeline-axis:block;view-timeline-inset:0}
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature{
    right:var(--ink-start-right);bottom:var(--ink-start-bottom);width:var(--ink-start-w);transform-origin:center;will-change:transform;
-   animation:zm-original-ink-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 100%;transform:none!important;
+   animation:zm-original-ink-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 63.75%;transform:none!important;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present.zm-refined-opening .ed-opening-signature .signature{
    animation:none!important;transform:none!important;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #film-present .ed-opening-credits::before{
-   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 14.5% contain 20%;
+   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 9.24375% contain 12.75%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-bridge{
    animation:zm-native-single-ink auto both,zm-native-ink-visible auto steps(1,end) both;
-   animation-timeline:--zm-desk-scroll,--zm-desk-scroll;animation-range:contain 0% contain 35%,contain 0% contain 100%;
+   animation-timeline:--zm-desk-scroll,--zm-desk-scroll;animation-range:contain 0% contain 22.3125%,contain 0% contain 63.75%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-tone{
-   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 20% contain 35%;
+   animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 12.75% contain 22.3125%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-macro-blank{
-   visibility:visible!important;animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 20% contain 34%;
+   visibility:visible!important;animation:zm-native-paper-bed auto cubic-bezier(.42,0,.58,1) both;animation-timeline:--zm-desk-scroll;animation-range:contain 12.75% contain 21.675%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-macro-signed{
-   visibility:visible!important;animation:zm-native-signed-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 100%;
+   visibility:visible!important;animation:zm-native-signed-visible auto steps(1,end) both;animation-timeline:--zm-desk-scroll;animation-range:contain 0% contain 63.75%;
   }
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk[data-macro=live] :is(.zm-macro-blank,.zm-macro-signed){visibility:hidden!important}
  }
@@ -123,11 +123,11 @@ main.zm-phase0-home .editorial-flow .zm-desk-world[data-status=fallback]{height:
    The first one percent is an exact still; all subsequent position/scale/rotation
    are sampled on the compositor, including the edge-to-center phase. */
 .zm-desk-ink-warm{display:none}
-@supports (animation-timeline: view()) and (animation-range: contain 20% contain 35%){
+@supports (animation-timeline: view()) and (animation-range: contain 12.75% contain 22.3125%){
  @media(min-width:900px) and (min-height:500px) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-warm{display:block;opacity:1}
   main.zm-phase0-home .editorial-flow[data-ed-cinema=true] .zm-portrait-desk-track[data-native-ink=true] #founders-desk .zm-desk-ink-gold{
-   animation:zm-native-paper-bed auto linear both;animation-timeline:--zm-desk-scroll;animation-range:contain 1% contain 19%;
+   animation:zm-native-paper-bed auto linear both;animation-timeline:--zm-desk-scroll;animation-range:contain 0.6375% contain 12.1125%;
   }
   /* The earlier rule uses display:none for the original in registration.
      Before registration, both source and bridge have native complementary opacity. */
